@@ -1,0 +1,1592 @@
+<meta charset="utf-8">
+<title>Summoner's Siege</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=IM+Fell+English&display=swap');
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-user-select:none;user-select:none}
+  html,body{height:100%;background:#06060b;overflow:hidden;color:#e8e2ff;
+    font-family:'IM Fell English','Georgia',serif}
+  #c{position:fixed;inset:0;display:block;cursor:crosshair}
+
+  /* ---------- overlay screens (menu / upgrades / results) ---------- */
+  .scr{position:fixed;inset:0;z-index:10;overflow:auto;display:none;
+    background:radial-gradient(1100px 680px at 50% -8%,#241038 0%,#120a1e 45%,#06060b 100%)}
+  .scr.on{display:block}
+  .wrap{max-width:1180px;margin:0 auto;padding:26px 18px 70px}
+  h1.t{text-align:center;font-family:'Cinzel',serif;font-weight:800;font-size:clamp(26px,4.6vw,50px);
+    letter-spacing:3px;background:linear-gradient(90deg,#ff5f6d,#c084fc,#5fd0ff);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    text-shadow:0 6px 40px rgba(192,132,252,.35)}
+  .sub{text-align:center;color:#9d94c4;margin:8px 0 22px;font-size:15px;letter-spacing:1px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:14px}
+  .card{position:relative;border-radius:14px;padding:14px;cursor:pointer;border:2px solid #2b2545;
+    background:linear-gradient(165deg,#1a1530,#100c1e);transition:transform .09s,border-color .12s,box-shadow .12s}
+  .card:hover{transform:translateY(-4px)}
+  .card.sel{box-shadow:0 0 0 3px rgba(255,255,255,.10),0 12px 34px rgba(0,0,0,.5)}
+  .card h3{font-family:'Cinzel',serif;font-size:19px;margin:8px 0 2px;letter-spacing:1px}
+  .role{font-size:12px;color:#8e86b4;letter-spacing:1px;text-transform:uppercase}
+  .story{font-size:12.5px;color:#a79fce;line-height:1.55;margin-top:9px;min-height:66px}
+  .kit{margin-top:10px;padding-top:9px;border-top:1px solid #2b2545;font-size:11.5px;color:#8e86b4;line-height:1.6}
+  .kit b{color:#cfc6f5;font-weight:400}
+  cvs-port{display:block}
+  .port{display:block;margin:0 auto;border-radius:10px;background:rgba(0,0,0,.25)}
+  .go{display:block;width:100%;max-width:430px;margin:26px auto 0;padding:16px;border:none;border-radius:13px;
+    font-family:'Cinzel',serif;font-size:21px;font-weight:800;letter-spacing:3px;color:#fff;cursor:pointer;
+    background:linear-gradient(90deg,#b3244a,#7b3fd4);box-shadow:0 12px 34px rgba(123,63,212,.42)}
+  .go:disabled{opacity:.4;cursor:default;box-shadow:none}
+  .foot{text-align:center;color:#6f688f;font-size:12.5px;margin-top:16px;line-height:1.9}
+  kbd{background:#241d3f;border:1px solid #3b3266;border-radius:5px;padding:1.5px 7px;font-size:11px;
+    font-family:monospace;color:#cfc6f5}
+  .best{text-align:center;color:#d8b45a;font-size:13px;letter-spacing:1px;margin-top:6px}
+  /* upgrade screen */
+  .upWrap{position:fixed;inset:0;z-index:12;display:none;align-items:center;justify-content:center;
+    background:rgba(6,6,11,.86);backdrop-filter:blur(3px)}
+  .upWrap.on{display:flex}
+  .upBox{width:min(940px,94vw);text-align:center}
+  .upBox h2{font-family:'Cinzel',serif;font-size:clamp(20px,3.2vw,32px);letter-spacing:3px;color:#ffd77a;
+    text-shadow:0 0 26px rgba(255,215,122,.35)}
+  .upBox p{color:#9d94c4;margin:6px 0 20px;font-size:14px}
+  .upRow{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
+  .up{border-radius:14px;padding:18px 14px;cursor:pointer;border:2px solid #33show;background:#161129;
+    border:2px solid #332a55;transition:transform .09s,border-color .12s}
+  .up:hover{transform:translateY(-4px)}
+  .up .ic{font-size:34px}
+  .up .nm{font-family:'Cinzel',serif;font-size:16px;margin:8px 0 4px;letter-spacing:1px}
+  .up .ds{font-size:12.5px;color:#a79fce;line-height:1.5}
+  .up .lv{font-size:11px;color:#6f688f;margin-top:8px;letter-spacing:1px}
+</style>
+
+<canvas id="c"></canvas>
+
+<!-- ============ CHAMPION SELECT ============ -->
+<div class="scr on" id="menu"><div class="wrap">
+  <h1 class="t">SUMMONER'S SIEGE</h1>
+  <div class="sub">Hold the gate · raise your army · five champions, five summons each</div>
+  <div class="best" id="bestLine"></div>
+  <div class="grid" id="champGrid" style="margin-top:18px"></div>
+  <button class="go" id="startBtn" disabled>CHOOSE A CHAMPION</button>
+  <div class="foot">
+    <kbd>A</kbd><kbd>D</kbd> or <kbd>←</kbd><kbd>→</kbd> move &nbsp;·&nbsp;
+    <kbd>SPACE</kbd> cast (hold = charged) &nbsp;·&nbsp; <kbd>SHIFT</kbd> dodge-roll<br>
+    <kbd>E</kbd> second power (aim with mouse) &nbsp;·&nbsp; <kbd>Q</kbd> ultimate &nbsp;·&nbsp;
+    <kbd>1</kbd>–<kbd>5</kbd> pick summon &nbsp;·&nbsp; <kbd>T</kbd> attack/defend &nbsp;·&nbsp;
+    <kbd>P</kbd> pause &nbsp;·&nbsp; <kbd>M</kbd> music
+  </div>
+</div></div>
+
+<!-- ============ UPGRADE PICK ============ -->
+<div class="upWrap" id="upScr"><div class="upBox">
+  <h2 id="upTitle">LEVEL UP</h2>
+  <p id="upSub">Choose your reward</p>
+  <div class="upRow" id="upRow"></div>
+</div></div>
+
+<!-- ============ RESULTS ============ -->
+<div class="scr" id="endScr"><div class="wrap" style="padding-top:9vh">
+  <h1 class="t" id="endTitle">VICTORY</h1>
+  <div class="sub" id="endSub"></div>
+  <div style="max-width:520px;margin:22px auto;background:#150f28;border:1px solid #2b2545;border-radius:14px;padding:18px">
+    <div id="endStats" style="font-size:14px;line-height:2.1;color:#bfb6e6"></div>
+  </div>
+  <button class="go" id="againBtn">FIGHT AGAIN</button>
+</div></div>
+
+<script>
+"use strict";
+/* ==========================================================================
+   SUMMONER'S SIEGE
+   A wave-defense wizard game. One file, no libraries, all art drawn by code.
+   You stand on the wall, move LEFT and RIGHT, and hold back the siege.
+   ========================================================================== */
+
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+let W=0, H=0, GY=0;                       // GY = the ground line everyone walks on
+function resize(){
+  const d = Math.min(1.5, window.devicePixelRatio||1);
+  W = window.innerWidth; H = window.innerHeight;
+  cv.width = Math.floor(W*d); cv.height = Math.floor(H*d);
+  cv.style.width = W+'px'; cv.style.height = H+'px';
+  ctx.setTransform(d,0,0,d,0,0);
+  GY = Math.round(H*0.74);              // ground line — leaves room for a big fortress behind
+  CS = Math.max(1.05, Math.min(1.9, H/560));   // creature scale, so fighters fill the screen
+}
+let CS=1.2;
+window.addEventListener('resize', resize); resize();
+
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const now=()=>performance.now();
+
+/* ==========================================================================
+   1. SOUND  — every note is generated live with WebAudio (no audio files)
+   ========================================================================== */
+let AC=null, musicGain=null, sfxGain=null, musicOn=true, musicTimer=null, musicStep=0;
+function initAudio(){
+  if(AC) return;
+  try{ AC = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ return; }
+  musicGain = AC.createGain(); musicGain.gain.value = 0.16; musicGain.connect(AC.destination);
+  sfxGain   = AC.createGain(); sfxGain.gain.value   = 0.30; sfxGain.connect(AC.destination);
+}
+function tone(o){
+  if(!AC) return;
+  const t = AC.currentTime, osc = AC.createOscillator(), g = AC.createGain();
+  osc.type = o.type||'sine';
+  osc.frequency.setValueAtTime(o.f, t);
+  if(o.f2) osc.frequency.exponentialRampToValueAtTime(Math.max(1,o.f2), t+(o.d||0.2));
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002,o.v||0.2), t+0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, t+(o.d||0.2));
+  osc.connect(g); g.connect(o.music?musicGain:sfxGain);
+  osc.start(t); osc.stop(t+(o.d||0.2)+0.02);
+}
+function noise(dur, vol, hp){
+  if(!AC) return;
+  const n = Math.floor(AC.sampleRate*dur), buf = AC.createBuffer(1,n,AC.sampleRate), dta = buf.getChannelData(0);
+  for(let i=0;i<n;i++) dta[i] = (Math.random()*2-1) * (1-i/n);
+  const src = AC.createBufferSource(); src.buffer = buf;
+  const f = AC.createBiquadFilter(); f.type='highpass'; f.frequency.value=hp||500;
+  const g = AC.createGain(); g.gain.value = vol||0.2;
+  src.connect(f); f.connect(g); g.connect(sfxGain); src.start();
+}
+const SFX = {
+  bolt(c){ tone({f:520+c*40,f2:240,d:0.13,type:'triangle',v:0.15}); },
+  charged(){ tone({f:180,f2:820,d:0.34,type:'sawtooth',v:0.22}); },
+  hit(){ noise(0.07,0.13,900); },
+  kill(){ tone({f:300,f2:90,d:0.2,type:'square',v:0.16}); noise(0.12,0.12,400); },
+  hurt(){ tone({f:220,f2:70,d:0.28,type:'sawtooth',v:0.26}); },
+  summon(){ tone({f:300,d:0.1,type:'sine',v:0.16}); setTimeout(()=>tone({f:520,d:0.22,type:'sine',v:0.16}),80); },
+  level(){ [523,659,784,1046].forEach((f,i)=>setTimeout(()=>tone({f,d:0.28,type:'triangle',v:0.19}),i*95)); },
+  dodge(){ noise(0.13,0.10,1600); },
+  wave(){ tone({f:150,f2:300,d:0.5,type:'sawtooth',v:0.2}); },
+  boss(){ tone({f:90,f2:50,d:1.3,type:'sawtooth',v:0.32}); noise(0.7,0.2,120); },
+  win(){ [523,659,784,1046,1318].forEach((f,i)=>setTimeout(()=>tone({f,d:0.5,type:'triangle',v:0.22}),i*150)); },
+  lose(){ [400,330,260,180].forEach((f,i)=>setTimeout(()=>tone({f,f2:f*0.6,d:0.6,type:'sawtooth',v:0.24}),i*220)); },
+  ui(){ tone({f:660,d:0.07,type:'sine',v:0.13}); },
+};
+/* a slow minor-key loop that gets more intense as the siege escalates */
+const SCALE=[0,3,5,7,10,12];
+function startMusic(){
+  if(!AC || musicTimer) return;
+  musicStep = 0;
+  musicTimer = setInterval(()=>{
+    if(!musicOn || paused) return;
+    const root = 55 * Math.pow(2,(world*1)/12);            // each area shifts the key
+    const s = musicStep % 16, intensity = boss? 1.5 : 1 + world*0.12;
+    if(s%4===0) tone({f:root, d:0.9, type:'triangle', v:0.24*intensity, music:true});      // bass pulse
+    if(s%8===0) tone({f:root*1.5, d:1.6, type:'sine', v:0.12, music:true});                // drone
+    if(s%2===0){                                                                            // arpeggio
+      const n = SCALE[(musicStep/2|0) % SCALE.length];
+      tone({f:root*4*Math.pow(2,n/12), d:0.34, type:'sine', v:0.075*intensity, music:true});
+    }
+    if(boss && s%4===2) noise(0.1,0.05,200);                                                // war drum
+    musicStep++;
+  }, 250);
+}
+function stopMusic(){ if(musicTimer){ clearInterval(musicTimer); musicTimer=null; } }
+
+/* ==========================================================================
+   2. SAVE  — remembers your best run
+   ========================================================================== */
+const SAVE_KEY='summonersSiege1';
+let save={ best:0, bestWave:0, wins:0, runs:0, seen:{} };
+function loadSave(){ try{ const s=JSON.parse(localStorage.getItem(SAVE_KEY)); if(s) Object.assign(save,s); }catch(e){} }
+function writeSave(){ try{ localStorage.setItem(SAVE_KEY, JSON.stringify(save)); }catch(e){} }
+loadSave();
+
+/* ==========================================================================
+   3. ART ENGINE — every creature is a list of shapes, so one function draws
+      them all (the old game had a 1,417-line if/else for this!)
+      Parts are in local units: feet at y=0, head around y=-46, x centred.
+   ========================================================================== */
+function drawParts(parts, x, y, s, flip, opt){
+  opt = opt||{};
+  ctx.save();
+  ctx.translate(x,y); ctx.scale(flip? -s : s, s);
+  if(opt.glow){ ctx.shadowColor = opt.glow; ctx.shadowBlur = opt.glowSize||14; }
+  for(const p of parts){
+    ctx.fillStyle = opt.tint || p.c;
+    ctx.globalAlpha = p.a!==undefined? p.a : 1;
+    if(p.t==='r'){ ctx.fillRect(p.x-p.w/2, p.y-p.h/2, p.w, p.h); }
+    else if(p.t==='c'){ ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,7); ctx.fill(); }
+    else if(p.t==='e'){ ctx.beginPath(); ctx.ellipse(p.x,p.y,p.w,p.h,p.rot||0,0,7); ctx.fill(); }
+    else if(p.t==='t'){ ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(p.x+p.w,p.y+p.h);
+                        ctx.lineTo(p.x-p.w,p.y+p.h); ctx.closePath(); ctx.fill(); }
+    else if(p.t==='p'){ ctx.beginPath(); ctx.moveTo(p.pts[0],p.pts[1]);
+                        for(let i=2;i<p.pts.length;i+=2) ctx.lineTo(p.pts[i],p.pts[i+1]);
+                        ctx.closePath(); ctx.fill(); }
+  }
+  ctx.globalAlpha=1; ctx.shadowBlur=0;
+  ctx.restore();
+}
+/* shorthand builders keep the creature data short and readable */
+const R=(x,y,w,h,c,a)=>({t:'r',x,y,w,h,c,a});
+const C=(x,y,r,c,a)=>({t:'c',x,y,r,c,a});
+const E=(x,y,w,h,c,rot,a)=>({t:'e',x,y,w,h,c,rot,a});
+const T=(x,y,w,h,c,a)=>({t:'t',x,y,w,h,c,a});
+const P=(pts,c,a)=>({t:'p',pts,c,a});
+
+/* a robed spellcaster body — the base every champion is built on */
+function robeBody(robe,trim,skin,glow){
+  return [
+    P([0,-46, -15,-2, 15,-2], robe),           // robe
+    R(0,-8,26,10,trim),                        // hem
+    C(0,-50,9,skin),                           // head
+    C(-3.4,-51,1.7,'#0b0b12'), C(3.4,-51,1.7,'#0b0b12'),  // eyes
+    C(0,-30,4,glow,0.85),                      // chest gem
+  ];
+}
+
+/* ==========================================================================
+   4. CHAMPIONS — names, stories and level titles kept from the original
+   ========================================================================== */
+const CHAMPS = {
+  necromancer:{
+    name:'Malachar', title:'The Necromancer', badge:'☠', col:'#44ff99', dark:'#0d3322',
+    story:"You are Malachar, the Necromancer. Eliza's army storms your fortress. Raise the dead. Destroy them all.",
+    startTxt:'DEFEND THE FORTRESS',
+    bolt:'Death Bolt', boltCol:'#44ff99',
+    power:{ key:'prison', name:'BONE PRISON', icon:'🦴',
+            desc:'Click to cage an enemy in bone — it is frozen and drained.' },
+    ult:{ name:'DEMONIC LEECH', kills:26 },
+    ranks:['Apprentice','Dark Mage','Grave Caller','Bone Shaper','Soul Reaper','Death Lord','Void Speaker','Undying King'],
+    parts: robeBody('#123a26','#0a2417','#cfc0a8','#44ff99'),
+    win:"The siege breaks. The dead kneel. Malachar's fortress still stands.",
+    lose:"Your bones join the pile. The fortress falls.",
+  },
+  lightmage:{
+    name:'John', title:'The Light Mage', badge:'✦', col:'#ffd700', dark:'#3a2f08',
+    story:"Once the most powerful Shadow Mage, John's own shadow consumed him. She alone saw good in him: \"There is light in you still.\" Now he wields her gift.",
+    startTxt:'BRING THE LIGHT',
+    bolt:'Light Blast', boltCol:'#ffd700',
+    power:{ key:'beam', name:'HOLY BEAM', icon:'☀',
+            desc:'Hold click for a burning beam that pierces everything.' },
+    ult:{ name:'GHOST WOLF', kills:26 },
+    ranks:['Apprentice','Lightbringer','Dawn Herald','Sun Priest','Radiant One','Solar Saint','Judge of Dawn','The Unshadowed'],
+    parts: robeBody('#f2ead4','#d8c78a','#e8c6a0','#ffd700'),
+    win:"The shadow burns away. She was right — there was light in you still.",
+    lose:"The light goes out. The shadow takes back what it lost.",
+  },
+  watermage:{
+    name:'Eliza', title:'The Water Mage', badge:'≋', col:'#00cfff', dark:'#062a3a',
+    story:"You command the tides and deep currents. The shadow threatens to claim the sea. Let the waters answer your call.",
+    startTxt:'RISE WITH THE TIDE',
+    bolt:'Water Bolt', boltCol:'#00cfff',
+    power:{ key:'frost', name:'FROST CONE', icon:'❄',
+            desc:'Hold click to spray freezing mist that slows everything.' },
+    ult:{ name:'ABYSSAL LEVIATHAN', kills:30 },
+    ranks:['Apprentice','Tidecaller','Wavebinder','Storm Speaker','Deep Warden','Ocean Lord','Maelstrom','Voice of the Abyss'],
+    parts: robeBody('#124a63','#0a3348','#e0c4a4','#00cfff'),
+    win:"The tide rolls back and takes the siege with it. The deep is yours.",
+    lose:"The waters go still. Something older takes the throne.",
+  },
+  demonking:{
+    name:'Zarak', title:'The Demon King', badge:'👿', col:'#ff2200', dark:'#3a0a06',
+    story:"Zarak, crowned in cinders, ruler of the burning below. Mortals march on your gate. Show them what hell looks like.",
+    startTxt:'UNLEASH HELL',
+    bolt:'Hellfire Bolt', boltCol:'#ff4422',
+    power:{ key:'drain', name:'SOUL DRAIN', icon:'💀',
+            desc:'Hold click to rip an enemy toward you and steal its life.' },
+    ult:{ name:'CHAOS WARLORD', kills:24 },
+    ranks:['Apprentice','Emberborn','Flame Tyrant','Hell Marshal','Cinder King','Lord of Ash','Ruin Incarnate','The Burning Crown'],
+    parts:[ P([0,-46,-16,-2,16,-2],'#3a1010'), R(0,-8,27,10,'#220808'),
+            C(0,-50,9,'#c9634a'), C(-3.4,-51,1.7,'#ffe14d'), C(3.4,-51,1.7,'#ffe14d'),
+            T(-7,-60,3.5,7,'#7a1a10'), T(7,-60,3.5,7,'#7a1a10'), C(0,-30,4,'#ff4422',0.9) ],
+    win:"The gate holds. The ash settles. Hell endures — because you do.",
+    lose:"Even the Burning Crown can be snuffed out.",
+  },
+  druid:{
+    name:'Kairos', title:'The Druid', badge:'🌿', col:'#7bf06a', dark:'#12300c',
+    story:"Kairos speaks for the old forest. The siege burns what took a thousand years to grow. The wild will answer.",
+    startTxt:'RISE WITH NATURE',
+    bolt:'Nature Bolt', boltCol:'#7bf06a',
+    power:{ key:'vine', name:'VINE GRAB', icon:'🌿',
+            desc:'Click to grab enemies with vines and drag them where you aim.' },
+    ult:{ name:'ELDER WORLDBEAST', kills:22 },
+    ranks:['Apprentice','Grovekeeper','Thornspeaker','Wildwarden','Forest Elder','Root Sovereign','Worldshaper','Voice of the Wild'],
+    parts:[ P([0,-46,-15,-2,15,-2],'#1e4a1c'), R(0,-8,26,10,'#12300c'),
+            C(0,-50,9,'#d8bd94'), C(-3.4,-51,1.7,'#0b0b12'), C(3.4,-51,1.7,'#0b0b12'),
+            C(-6,-58,4,'#2f6b28'), C(6,-58,4,'#2f6b28'), C(0,-61,4.5,'#3d8433'), C(0,-30,4,'#7bf06a',0.9) ],
+    win:"Roots crack the siege towers. The forest remembers who defended it.",
+    lose:"The grove burns. Nothing grows here again.",
+  },
+};
+const CHAMP_KEYS = Object.keys(CHAMPS);
+
+/* ==========================================================================
+   5. SUMMONS — exactly FIVE per champion, all new names, looks and jobs.
+      Roles: swarm · guardian · archer · mender · titan
+      Each unlocks at a kill count, so your army grows through the run.
+   ========================================================================== */
+const ROLE_INFO = {
+  swarm:   {label:'Swarm',    blurb:'fast, cheap, attacks in numbers'},
+  guardian:{label:'Guardian', blurb:'tanky — enemies target it instead of you'},
+  archer:  {label:'Archer',   blurb:'stays back and fires from range'},
+  mender:  {label:'Mender',   blurb:'heals you and your other summons'},
+  titan:   {label:'Titan',    blurb:'one huge creature that hits like a truck'},
+};
+function S(o){ return o; }
+const SUMMONS = {
+  necromancer:[
+    S({key:'graveling', name:'Graveling', role:'swarm', unlock:0, hp:46,dmg:9,spd:112,max:6, col:'#9fe8c0',
+       parts:[ R(0,-9,13,18,'#dfe6d8'), C(0,-24,7,'#eef3e8'), C(-2.6,-25,1.5,'#44ff99'), C(2.6,-25,1.5,'#44ff99'),
+               R(-9,-12,4,12,'#dfe6d8'), R(9,-12,4,12,'#dfe6d8') ] }),
+    S({key:'bulwark', name:'Bone Bulwark', role:'guardian', unlock:10, hp:340,dmg:16,spd:52,max:2, col:'#cfd8c0',
+       parts:[ R(0,-16,24,30,'#c9d2bb'), C(0,-38,10,'#e6ebdd'), C(-3.5,-39,2,'#44ff99'), C(3.5,-39,2,'#44ff99'),
+               R(-17,-18,7,26,'#8f9a84'), R(17,-20,5,22,'#a9b39c'), R(0,-48,20,5,'#8f9a84') ] }),
+    S({key:'marrow', name:'Marrow Archer', role:'archer', unlock:22, hp:78,dmg:26,spd:74,max:3, col:'#b8f0d0', range:330,
+       parts:[ R(0,-13,14,22,'#d8e2cf'), C(0,-32,8,'#e9efe0'), C(-3,-33,1.7,'#44ff99'), C(3,-33,1.7,'#44ff99'),
+               R(12,-18,3,26,'#7d8a72'), R(-11,-16,4,14,'#d8e2cf') ] }),
+    S({key:'lantern', name:'Soul Lantern', role:'mender', unlock:34, hp:96,dmg:7,spd:84,max:2, col:'#7effc0', fly:true,
+       parts:[ C(0,-34,11,'#123a26'), C(0,-34,7,'#7effc0',0.9), C(0,-34,3.4,'#eafff4'),
+               R(0,-46,4,10,'#2c5c42'), C(-13,-34,3,'#7effc0',0.6), C(13,-34,3,'#7effc0',0.6) ] }),
+    S({key:'lich', name:'Lich Sovereign', role:'titan', unlock:52, hp:900,dmg:52,spd:60,max:1, col:'#44ff99',
+       parts:[ P([0,-70,-22,-4,22,-4],'#12402a'), R(0,-10,34,14,'#0a2417'),
+               C(0,-76,13,'#e6ebdd'), C(-5,-77,2.6,'#44ff99'), C(5,-77,2.6,'#44ff99'),
+               R(0,-92,22,5,'#c9a227'), T(-9,-99,3,8,'#c9a227'), T(9,-99,3,8,'#c9a227'), T(0,-101,3,10,'#c9a227'),
+               R(-26,-52,5,34,'#7d8a72'), C(-26,-72,6,'#44ff99',0.9) ] }),
+  ],
+  lightmage:[
+    S({key:'dawnsprite', name:'Dawn Sprite', role:'swarm', unlock:0, hp:42,dmg:10,spd:124,max:6, col:'#ffe680', fly:true,
+       parts:[ C(0,-30,8,'#fff3c0'), C(0,-30,4.5,'#ffd700'), T(-9,-34,4,8,'#ffe680',0.7), T(9,-34,4,8,'#ffe680',0.7),
+               C(-2.4,-31,1.3,'#7a5c00'), C(2.4,-31,1.3,'#7a5c00') ] }),
+    S({key:'templar', name:'Aegis Templar', role:'guardian', unlock:10, hp:360,dmg:18,spd:54,max:2, col:'#ffd700',
+       parts:[ R(0,-17,25,32,'#e8e0c4'), C(0,-40,10,'#eac9a4'), C(-3.5,-41,2,'#3a2f08'), C(3.5,-41,2,'#3a2f08'),
+               R(-18,-20,9,28,'#ffd700'), R(18,-22,4,24,'#d8c78a'), R(0,-51,20,5,'#ffd700') ] }),
+    S({key:'sunlance', name:'Sunlance', role:'archer', unlock:22, hp:80,dmg:29,spd:76,max:3, col:'#ffe680', range:350,
+       parts:[ R(0,-14,15,24,'#f2ead4'), C(0,-34,8,'#eac9a4'), C(-3,-35,1.7,'#3a2f08'), C(3,-35,1.7,'#3a2f08'),
+               R(13,-22,3,32,'#ffd700'), T(13,-40,3,6,'#fff3c0') ] }),
+    S({key:'seraph', name:'Seraph of Mercy', role:'mender', unlock:34, hp:104,dmg:9,spd:88,max:2, col:'#fff3c0', fly:true,
+       parts:[ P([0,-52,-9,-26,9,-26],'#fff8e0'), C(0,-58,8,'#eac9a4'),
+               T(-14,-46,7,14,'#fff3c0',0.75), T(14,-46,7,14,'#fff3c0',0.75),
+               C(0,-70,7,'#ffd700',0.55), C(0,-40,4,'#ffd700',0.8) ] }),
+    S({key:'warden', name:'Solar Warden', role:'titan', unlock:52, hp:940,dmg:56,spd:62,max:1, col:'#ffd700',
+       parts:[ R(0,-40,40,58,'#f2ead4'), C(0,-84,14,'#eac9a4'), C(-5,-85,2.6,'#ffd700'), C(5,-85,2.6,'#ffd700'),
+               C(0,-84,22,'#ffd700',0.24), R(0,-102,26,6,'#ffd700'),
+               R(-30,-56,7,40,'#ffd700'), R(30,-58,6,36,'#d8c78a') ] }),
+  ],
+  watermage:[
+    S({key:'tideimp', name:'Tide Imp', role:'swarm', unlock:0, hp:48,dmg:9,spd:118,max:6, col:'#7fe6ff',
+       parts:[ E(0,-16,9,13,'#3aa8d8'), C(0,-30,7,'#7fe6ff'), C(-2.6,-31,1.5,'#062a3a'), C(2.6,-31,1.5,'#062a3a'),
+               T(-8,-36,3,7,'#3aa8d8'), T(8,-36,3,7,'#3aa8d8') ] }),
+    S({key:'coral', name:'Coral Guardian', role:'guardian', unlock:10, hp:380,dmg:16,spd:50,max:2, col:'#00cfff',
+       parts:[ R(0,-17,26,32,'#1d6f92'), C(0,-40,10,'#2a89ad'), C(-3.5,-41,2,'#c8f4ff'), C(3.5,-41,2,'#c8f4ff'),
+               T(-13,-54,5,12,'#e88fa0'), T(13,-54,5,12,'#e88fa0'), T(0,-58,5,12,'#e88fa0'),
+               R(-19,-20,8,26,'#2a89ad') ] }),
+    S({key:'mistcaller', name:'Mistcaller', role:'archer', unlock:22, hp:76,dmg:24,spd:78,max:3, col:'#a8ecff', range:340, slow:true,
+       parts:[ P([0,-40,-12,-4,12,-4],'#124a63'), C(0,-44,8,'#8fd8f0'), C(-3,-45,1.7,'#062a3a'), C(3,-45,1.7,'#062a3a'),
+               C(13,-30,5,'#a8ecff',0.85), R(13,-22,2.5,18,'#0a3348') ] }),
+    S({key:'naiad', name:'Spring Naiad', role:'mender', unlock:34, hp:100,dmg:8,spd:86,max:2, col:'#8fffe0', fly:true,
+       parts:[ E(0,-34,10,14,'#2fb8a8',0,0.9), C(0,-50,8,'#8fd8f0'), C(-2.8,-51,1.6,'#062a3a'), C(2.8,-51,1.6,'#062a3a'),
+               C(-13,-32,3.4,'#8fffe0',0.6), C(13,-36,3,'#8fffe0',0.6), C(0,-20,4,'#8fffe0',0.5) ] }),
+    S({key:'leviathan', name:'Abyssal Leviathan', role:'titan', unlock:52, hp:980,dmg:54,spd:64,max:1, col:'#00cfff',
+       parts:[ E(0,-42,30,26,'#0d4a66'), E(-26,-46,14,11,'#0d4a66'), C(22,-52,15,'#12608a'),
+               C(16,-56,3.2,'#c8f4ff'), C(26,-56,3.2,'#c8f4ff'),
+               T(0,-76,9,16,'#1d6f92'), T(-16,-72,7,13,'#1d6f92'), T(16,-72,7,13,'#1d6f92'),
+               E(-40,-40,12,7,'#1d6f92',0.5) ] }),
+  ],
+  demonking:[
+    S({key:'emberling', name:'Emberling', role:'swarm', unlock:0, hp:44,dmg:11,spd:126,max:6, col:'#ff7a3b',
+       parts:[ C(0,-15,10,'#7a1a10'), C(0,-15,6,'#ff7a3b',0.9), C(-2.6,-17,1.6,'#ffe14d'), C(2.6,-17,1.6,'#ffe14d'),
+               T(-6,-26,3,7,'#7a1a10'), T(6,-26,3,7,'#7a1a10') ] }),
+    S({key:'brimstone', name:'Brimstone Brute', role:'guardian', unlock:10, hp:400,dmg:19,spd:50,max:2, col:'#ff4422',
+       parts:[ R(0,-18,28,34,'#5a1408'), C(0,-42,11,'#8a2412'), C(-4,-43,2.2,'#ffe14d'), C(4,-43,2.2,'#ffe14d'),
+               T(-9,-54,4,9,'#3a0a06'), T(9,-54,4,9,'#3a0a06'),
+               R(-21,-22,9,28,'#8a2412'), C(21,-26,8,'#ff4422',0.7) ] }),
+    S({key:'hexfang', name:'Hexfang Gunner', role:'archer', unlock:22, hp:78,dmg:30,spd:76,max:3, col:'#ff6a3b', range:340,
+       parts:[ R(0,-14,15,24,'#5a1408'), C(0,-34,8,'#8a2412'), C(-3,-35,1.7,'#ffe14d'), C(3,-35,1.7,'#ffe14d'),
+               R(13,-24,4,8,'#2a0a06'), C(17,-24,4,'#ff6a3b',0.9) ] }),
+    S({key:'bloodpact', name:'Bloodpact Fiend', role:'mender', unlock:34, hp:98,dmg:12,spd:90,max:2, col:'#ff5566', fly:true,
+       parts:[ C(0,-34,10,'#4a0a12'), C(0,-34,6,'#ff5566',0.85), C(-3,-36,1.7,'#ffe14d'), C(3,-36,1.7,'#ffe14d'),
+               T(-13,-40,7,13,'#6a1220',0.85), T(13,-40,7,13,'#6a1220',0.85) ] }),
+    S({key:'warlord', name:'Chaos Warlord', role:'titan', unlock:52, hp:1000,dmg:60,spd:62,max:1, col:'#ff2200',
+       parts:[ R(0,-42,38,60,'#4a1008'), C(0,-86,14,'#8a2412'), C(-5,-87,2.8,'#ffe14d'), C(5,-87,2.8,'#ffe14d'),
+               T(-13,-102,5,13,'#2a0a06'), T(13,-102,5,13,'#2a0a06'),
+               R(-30,-58,8,42,'#8a2412'), R(31,-62,6,30,'#2a0a06'), C(0,-42,26,'#ff2200',0.16) ] }),
+  ],
+  druid:[
+    S({key:'sporeling', name:'Sporeling', role:'swarm', unlock:0, hp:48,dmg:9,spd:114,max:6, col:'#9ef08a',
+       parts:[ C(0,-14,9,'#3d8433'), C(0,-24,9,'#c85a4a'), C(0,-24,4,'#e8d0a0',0.8),
+               C(-2.6,-14,1.5,'#0b1a08'), C(2.6,-14,1.5,'#0b1a08') ] }),
+    S({key:'barkwarden', name:'Barkwarden', role:'guardian', unlock:10, hp:390,dmg:17,spd:48,max:2, col:'#7bf06a',
+       parts:[ R(0,-20,26,36,'#4a3a22'), C(0,-44,11,'#5c4628'), C(-3.6,-45,2,'#7bf06a'), C(3.6,-45,2,'#7bf06a'),
+               C(-11,-56,7,'#2f6b28'), C(11,-56,7,'#2f6b28'), C(0,-60,8,'#3d8433'),
+               R(-19,-24,8,28,'#5c4628') ] }),
+    S({key:'thornshot', name:'Thornshot Dryad', role:'archer', unlock:22, hp:76,dmg:27,spd:80,max:3, col:'#9ef08a', range:340,
+       parts:[ P([0,-40,-12,-4,12,-4],'#1e4a1c'), C(0,-44,8,'#c2a878'), C(-3,-45,1.7,'#0b1a08'), C(3,-45,1.7,'#0b1a08'),
+               C(-6,-52,5,'#2f6b28'), C(6,-52,5,'#2f6b28'), R(13,-28,2.5,26,'#4a3a22') ] }),
+    S({key:'bloomkeeper', name:'Bloomkeeper', role:'mender', unlock:34, hp:102,dmg:8,spd:88,max:2, col:'#b6ff9a', fly:true,
+       parts:[ C(0,-34,10,'#2f6b28'), C(0,-34,6,'#b6ff9a',0.85), C(0,-46,6,'#f0a0c0'),
+               C(-12,-32,3.4,'#b6ff9a',0.6), C(12,-36,3,'#b6ff9a',0.6) ] }),
+    S({key:'worldbeast', name:'Elder Worldbeast', role:'titan', unlock:52, hp:1020,dmg:55,spd:58,max:1, col:'#7bf06a',
+       parts:[ E(0,-44,30,24,'#4a3a22'), C(24,-56,14,'#5c4628'), C(19,-58,3,'#7bf06a'), C(29,-58,3,'#7bf06a'),
+               C(-16,-72,14,'#2f6b28'), C(6,-78,15,'#3d8433'), C(-30,-64,11,'#2f6b28'),
+               R(-18,-18,8,20,'#4a3a22'), R(14,-18,8,20,'#4a3a22') ] }),
+  ],
+};
+
+/* ==========================================================================
+   6. ENEMIES — a fully redone roster. Every type now behaves differently
+      and the dangerous ones TELEGRAPH their attacks so you can dodge.
+   ========================================================================== */
+const ENEMIES = {
+  footman:  { name:'Footman', hp:50, spd:74, dmg:8, xp:14, score:10, r:15, col:'#8fa0c0',
+    parts:[ R(0,-16,18,28,'#5c6c8c'), C(0,-38,9,'#d8bd94'), C(-3,-39,1.7,'#1a1a24'), C(3,-39,1.7,'#1a1a24'),
+            R(0,-46,17,5,'#8fa0c0'), R(14,-24,3,26,'#c0c8d8') ] },
+  warhound: { name:'Warhound', hp:34, spd:132, dmg:6, xp:12, score:9, r:14, col:'#a08060', swarm:true,
+    parts:[ E(0,-14,15,9,'#6b5540'), C(15,-20,8,'#7d6349'), C(12,-22,1.8,'#ff5b4d'), C(18,-22,1.8,'#ff5b4d'),
+            T(12,-30,3,6,'#5a4634'), T(19,-30,3,6,'#5a4634'), E(-16,-16,7,4,'#6b5540',0.6) ] },
+  shieldman:{ name:'Shieldbearer', hp:120, spd:58, dmg:13, xp:30, score:26, r:17, col:'#b8c4d8', blocks:true,
+    parts:[ R(0,-17,20,30,'#4e5c78'), C(0,-40,9,'#d8bd94'), C(-3,-41,1.7,'#1a1a24'), C(3,-41,1.7,'#1a1a24'),
+            R(-16,-20,8,32,'#c8d4e8'), R(-16,-20,4,26,'#8fa0c0'), R(0,-48,17,5,'#b8c4d8') ] },
+  lancer:   { name:'Lancer', hp:84, spd:84, dmg:19, xp:34, score:30, r:16, col:'#d8a050', charger:true,
+    parts:[ R(0,-16,17,28,'#7a5a2c'), C(0,-38,9,'#d8bd94'), C(-3,-39,1.7,'#1a1a24'), C(3,-39,1.7,'#1a1a24'),
+            R(0,-46,17,5,'#d8a050'), R(18,-26,26,3,'#e8d0a0'), T(31,-27,3,5,'#fff') ] },
+  longbow:  { name:'Longbowman', hp:50, spd:78, dmg:11, xp:26, score:24, r:15, col:'#9fc08a', ranged:340,
+    parts:[ R(0,-15,16,26,'#4a6b3a'), C(0,-36,9,'#d8bd94'), C(-3,-37,1.7,'#1a1a24'), C(3,-37,1.7,'#1a1a24'),
+            R(13,-24,2.5,30,'#8a6a3a'), C(0,-46,6,'#3a5a2c') ] },
+  cleric:   { name:'Cleric', hp:76, spd:64, dmg:10, xp:36, score:32, r:15, col:'#f0e0a0', healer:true,
+    parts:[ P([0,-44,-12,-2,12,-2],'#e8dcb0'), C(0,-48,9,'#d8bd94'), C(-3,-49,1.7,'#1a1a24'), C(3,-49,1.7,'#1a1a24'),
+            R(0,-60,3,12,'#ffd700'), R(0,-56,11,3,'#ffd700') ] },
+  zealot:   { name:'Zealot', hp:165, spd:92, dmg:25, xp:64, score:60, r:18, col:'#e05a4a', enrage:true,
+    parts:[ R(0,-18,21,32,'#7a2a22'), C(0,-42,10,'#c98a70'), C(-3.4,-43,2,'#ffe14d'), C(3.4,-43,2,'#ffe14d'),
+            R(-17,-26,4,22,'#c0c8d8'), R(17,-26,4,22,'#c0c8d8') ] },
+  stormcaller:{ name:'Stormcaller', hp:94, spd:66, dmg:16, xp:56, score:52, r:16, col:'#b08fe8', caster:340,
+    parts:[ P([0,-46,-13,-2,13,-2],'#4a2f7a'), C(0,-50,9,'#c8b0e8'), C(-3,-51,1.7,'#2a1a3a'), C(3,-51,1.7,'#2a1a3a'),
+            C(14,-34,6,'#b08fe8',0.9), R(14,-24,2.5,20,'#3a2350') ] },
+  golem:    { name:'Siege Golem', hp:290, spd:50, dmg:31, xp:120, score:110, r:24, slam:true, col:'#8a8a96',
+    parts:[ R(0,-30,42,52,'#6a6a78'), C(0,-70,15,'#7a7a88'), C(-5,-71,2.8,'#ff8a4d'), C(5,-71,2.8,'#ff8a4d'),
+            R(-28,-40,11,34,'#5a5a66'), R(28,-40,11,34,'#5a5a66'), R(0,-6,34,12,'#5a5a66') ] },
+};
+/* which enemies show up in each area, and how the siege escalates */
+const AREAS = [
+  { name:'THE OUTER WALLS',  waves:3, base:4,  types:['footman','warhound'],
+    sky:['#1a1330','#2a1f45'], ground:'#231b38' },
+  { name:'THE COURTYARD',    waves:3, base:6,  types:['footman','warhound','shieldman','longbow'],
+    sky:['#151a34','#26304f'], ground:'#1d2340' },
+  { name:'THE GREAT HALL',   waves:4, base:7,  types:['shieldman','longbow','cleric','lancer'],
+    sky:['#2a1526','#43203a'], ground:'#311c2c' },
+  { name:'THE INNER SANCTUM',waves:4, base:8,  types:['lancer','cleric','zealot','stormcaller','shieldman'],
+    sky:['#101f2c','#1b3a4a'], ground:'#16283a' },
+  { name:'THE THRONE ROOM',  waves:5, base:9,  types:['zealot','stormcaller','golem','lancer','cleric','longbow'],
+    sky:['#2e0e12','#5a1a20'], ground:'#33121a' },
+];
+
+/* ==========================================================================
+   7. BOSSES — one per champion, four escalating phases
+   ========================================================================== */
+const BOSSES = {
+  necromancer:{ name:'ELIZA, THE TIDE QUEEN', hp:3800, col:'#00cfff',
+    parts:[ P([0,-96,-30,-6,30,-6],'#124a63'), R(0,-14,52,18,'#0a3348'),
+            C(0,-104,20,'#8fd8f0'), C(-7,-106,3.6,'#062a3a'), C(7,-106,3.6,'#062a3a'),
+            T(-16,-126,6,14,'#2a89ad'), T(16,-126,6,14,'#2a89ad'), T(0,-130,7,16,'#2a89ad'),
+            C(-38,-70,9,'#00cfff',0.85) ] },
+  lightmage:{ name:'THE SHADOW KING', hp:4100, col:'#7a3fd4',
+    parts:[ P([0,-100,-32,-6,32,-6],'#1a0f2e'), R(0,-14,54,18,'#100a1e'),
+            C(0,-108,20,'#2a1a3a'), C(-7,-110,3.6,'#c084fc'), C(7,-110,3.6,'#c084fc'),
+            T(-18,-130,7,16,'#3a2350'), T(18,-130,7,16,'#3a2350'),
+            C(0,-108,30,'#7a3fd4',0.2), C(38,-72,9,'#7a3fd4',0.85) ] },
+  watermage:{ name:'THE DEEP ANCIENT', hp:4400, col:'#2fb8a8',
+    parts:[ E(0,-60,40,44,'#0d4a66'), C(0,-108,22,'#12608a'),
+            C(-8,-110,4,'#8fffe0'), C(8,-110,4,'#8fffe0'),
+            E(-40,-70,16,9,'#1d6f92',0.4), E(40,-70,16,9,'#1d6f92',-0.4),
+            T(0,-136,9,18,'#1d6f92'), R(0,-16,50,20,'#0a3348') ] },
+  demonking:{ name:'THE ARCH-SERAPH', hp:4600, col:'#ffd700',
+    parts:[ P([0,-100,-30,-6,30,-6],'#f2ead4'), R(0,-14,52,18,'#d8c78a'),
+            C(0,-108,20,'#eac9a4'), C(-7,-110,3.6,'#ffd700'), C(7,-110,3.6,'#ffd700'),
+            T(-34,-92,14,30,'#fff8e0',0.8), T(34,-92,14,30,'#fff8e0',0.8),
+            C(0,-134,11,'#ffd700',0.6) ] },
+  druid:{ name:'THE CORRUPTOR', hp:4300, col:'#b84dff',
+    parts:[ E(0,-62,36,42,'#2a1038'), C(0,-110,21,'#3d1a4e'),
+            C(-8,-112,4,'#b84dff'), C(8,-112,4,'#b84dff'),
+            T(-20,-134,8,18,'#4a2060'), T(20,-134,8,18,'#4a2060'),
+            C(-40,-74,10,'#b84dff',0.8), C(40,-74,10,'#b84dff',0.8), R(0,-16,48,20,'#1a0a24') ] },
+};
+
+/* ==========================================================================
+   8. UPGRADES — every level-up you choose one of three. This is the
+      "redone levels" system: levels are now CHOICES, not a fixed ladder.
+   ========================================================================== */
+const UPGRADES = [
+  {k:'dmg',   ic:'🔥', nm:'Raw Power',      ds:'+22% spell damage',            max:8, ap:p=>p.dmgMul+=0.22},
+  {k:'rate',  ic:'⚡', nm:'Quick Casting',  ds:'-13% time between casts',      max:6, ap:p=>p.cdMul*=0.87},
+  {k:'multi', ic:'🎯', nm:'Split Spell',    ds:'+1 bolt per cast',             max:5, ap:p=>p.bolts+=1},
+  {k:'pierce',ic:'➹',  nm:'Piercing',       ds:'Bolts pass through +1 enemy',  max:4, ap:p=>p.pierce+=1},
+  {k:'crit',  ic:'✷',  nm:'Arcane Focus',   ds:'+10% chance to deal double',   max:5, ap:p=>p.crit+=0.10},
+  {k:'life',  ic:'🩸', nm:'Life Siphon',    ds:'Heal 3 HP per kill',           max:5, ap:p=>p.lifesteal+=3},
+  {k:'hp',    ic:'❤',  nm:'Fortitude',      ds:'+35 max health (and heal it)', max:6, ap:p=>{p.maxHp+=35;p.hp+=35;}},
+  {k:'regen', ic:'✚',  nm:'Renewal',        ds:'Regenerate +1.6 HP/sec',       max:5, ap:p=>p.regen+=1.6},
+  {k:'speed', ic:'👟', nm:'Swift Boots',    ds:'+16% move speed',              max:4, ap:p=>p.spdMul+=0.16},
+  {k:'roll',  ic:'💨', nm:'Evasion',        ds:'Dodge-roll recharges faster',  max:4, ap:p=>p.rollCd*=0.78},
+  {k:'sdmg',  ic:'⚔',  nm:'Command',        ds:'+25% summon damage',           max:6, ap:p=>p.sDmg+=0.25},
+  {k:'shp',   ic:'🛡', nm:'Bonded Souls',   ds:'+30% summon health',           max:5, ap:p=>p.sHp+=0.30},
+  {k:'scap',  ic:'👥', nm:'Greater Host',   ds:'+1 to every summon cap',       max:3, ap:p=>p.sCap+=1},
+  {k:'boom',  ic:'💥', nm:'Detonation',     ds:'Bolts explode for splash',     max:3, ap:p=>p.boom+=1},
+  {k:'chain', ic:'🔗', nm:'Arc Lightning',  ds:'Hits leap to a nearby enemy',  max:3, ap:p=>p.chain+=1},
+  {k:'slow',  ic:'❄',  nm:'Numbing Cold',   ds:'Your hits slow enemies',       max:2, ap:p=>p.slowHit+=1},
+  {k:'mana',  ic:'💧', nm:'Deep Well',      ds:'+45% power regeneration',      max:4, ap:p=>p.manaRegen+=0.45},
+  {k:'charge',ic:'🌀', nm:'Overcharge',     ds:'+45% charged blast damage',    max:4, ap:p=>p.chargeMul+=0.45},
+  {k:'xp',    ic:'📖', nm:'Insight',        ds:'+22% experience gained',       max:4, ap:p=>p.xpMul+=0.22},
+  {k:'thorn', ic:'🜲', nm:'Warding Aura',   ds:'Burns enemies that touch you', max:3, ap:p=>p.thorns+=9},
+];
+const XP_CURVE=[0,70,180,330,530,790,1120,1530,2030,2630,3350,4200,5200,6380,7750];
+
+/* ==========================================================================
+   9. GAME STATE
+   ========================================================================== */
+let champKey=null, CH=null, MYSUM=null;
+let player=null, enemies=[], allies=[], bolts=[], eBolts=[], parts=[], pools=[], floats=[], rings=[];
+let boss=null, bossPhase=0, world=0, wave=0, waveEnemiesLeft=0, spawnQueue=[], spawnT=0;
+let score=0, kills=0, running=false, paused=false, gameOver=false, victory=false;
+let shake=0, flash=null, banner=null, hitStop=0;
+let allyMode='attack', chosenSummon=0, ultUsed=false;
+let bonePrisons=[], vineGrabs=[], mouse={x:0,y:0,down:false};
+let upgradesTaken={}, pendingLevels=0, runTime=0;
+
+function makePlayer(){
+  return {
+    x:W/2, y:GY, facing:1, hp:180, maxHp:180, mana:100, maxMana:100,
+    lvl:1, xp:0, castT:0, chargeT:0, charging:false, rollT:0, rollCdT:0, rollDir:1, iframe:0, hurtT:0,
+    powerMode:false, dmgMul:1, cdMul:1, bolts:1, pierce:0, crit:0, lifesteal:0, regen:0,
+    spdMul:1, rollCd:1.5, sDmg:0, sHp:0, sCap:0, boom:0, chain:0, slowHit:0,
+    manaRegen:1, chargeMul:1, xpMul:1, thorns:0, spd:260, anim:0,
+  };
+}
+
+/* ==========================================================================
+   10. HELPERS
+   ========================================================================== */
+function addFloat(x,y,txt,col,big){ floats.push({x,y,txt,col,big,life:0.95,vy:-46}); }
+function burst(x,y,n,col,spd){ for(let i=0;i<n;i++){ const a=rnd(0,6.28), s=rnd(0.3,1)*(spd||150);
+  parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-40,life:rnd(0.3,0.7),max:0.7,col,r:rnd(1.5,3.6)}); } }
+function ring(x,y,r,col){ rings.push({x,y,r:6,max:r,col,life:0.42}); }
+function screenFlash(col,amt){ flash={col,a:amt||0.4}; }
+function setBanner(txt,col,sub){ banner={txt,col,sub,life:2.2}; }
+
+function healPlayer(n){ if(!player||player.hp<=0) return;
+  player.hp=Math.min(player.maxHp,player.hp+n); addFloat(player.x,GY-70,'+'+Math.round(n),'#7dff9a'); }
+
+/* --- damage an enemy (ONE path, so nothing can double-fire) --- */
+function hurtEnemy(e, dmg, opt){
+  opt=opt||{};
+  if(!e || e.dead || e.hp<=0) return;
+  let d=dmg;
+  if(e.def.blocks && !opt.pierceBlock && Math.sign(player.x-e.x)===e.face) d*=0.4;   // shield soaks frontal hits
+  if(!opt.noCrit && Math.random()<player.crit){ d*=2; opt.crit=true; }
+  d=Math.max(1,Math.round(d));
+  e.hp-=d; e.flash=0.1;
+  addFloat(e.x, e.y-(e.def.r*2.4+14)*CS, d, opt.crit?'#ffd24d':(opt.col||'#fff'), opt.crit);
+  burst(e.x, e.y-e.def.r*1.6*CS, opt.crit?9:4, opt.col||'#ffd0a0', 120);
+  if(player.slowHit && !opt.fromAlly) e.slowT=Math.max(e.slowT,1.4);
+  if(!opt.quiet) SFX.hit();
+  if(e.hp<=0) killEnemy(e, opt);
+}
+function killEnemy(e, opt){
+  if(e.dead) return;                        // guard: a kill can only happen once
+  e.dead=true;
+  kills++; score+=Math.round(e.def.score*(e.elite?4:1));
+  gainXp(Math.round(e.def.xp*(e.elite?4:1)));
+  burst(e.x,e.y-e.def.r*1.6*CS, e.elite?26:14, e.def.col, 210);
+  ring(e.x,e.y-e.def.r,e.elite?60:34,e.def.col);
+  if(player.lifesteal) healPlayer(player.lifesteal);
+  SFX.kill();
+  checkSummonUnlocks();
+}
+function hurtAlly(a,d){ if(a.dead) return; a.hp-=d; a.flash=0.1;
+  if(a.hp<=0){ a.dead=true; burst(a.x,a.y-16,12,a.def.col,150); } }
+function hurtPlayer(d){
+  if(!player || player.hp<=0 || player.iframe>0 || gameOver) return;
+  player.hp-=d; player.hurtT=0.3; player.iframe=0.72;
+  addFloat(player.x, GY-80, Math.round(d), '#ff6a6a');
+  burst(player.x, GY-40, 9, '#ff5b4d', 160);
+  shake=Math.min(20,shake+7); SFX.hurt();
+  if(player.hp<=0){ player.hp=0; endRun(false); }
+}
+
+/* --- experience & levelling: each level hands you an upgrade choice --- */
+function gainXp(n){
+  player.xp += n*player.xpMul;
+  while(player.lvl<XP_CURVE.length && player.xp>=XP_CURVE[player.lvl]){
+    player.lvl++; pendingLevels++;
+    player.hp=Math.min(player.maxHp, player.hp+25);
+    SFX.level(); screenFlash(CH.col,0.35); ring(player.x,GY-40,120,CH.col);
+  }
+}
+function rankName(){ return CH.ranks[Math.min(CH.ranks.length-1, player.lvl-1)]; }
+
+/* ==========================================================================
+   11. SUMMONS
+   ========================================================================== */
+function summonUnlocked(i){ return kills >= MYSUM[i].unlock; }
+function checkSummonUnlocks(){
+  for(let i=0;i<MYSUM.length;i++){
+    const s=MYSUM[i];
+    if(!s._announced && kills>=s.unlock && s.unlock>0){
+      s._announced=true;
+      setBanner('NEW SUMMON — '+s.name.toUpperCase(), s.col, ROLE_INFO[s.role].label+' · press '+(i+1)+' to select');
+      SFX.summon();
+    }
+  }
+  trySpawnAllies();
+}
+function aliveOf(key){ return allies.filter(a=>!a.dead && a.def.key===key).length; }
+function trySpawnAllies(){
+  const s=MYSUM[chosenSummon];
+  if(!s || kills<s.unlock) return;
+  const cap = s.max + (s.role==='titan'?0:player.sCap);
+  if(aliveOf(s.key) >= cap) return;
+  spawnAlly(s);
+}
+function spawnAlly(s){
+  const hp = Math.round(s.hp*(1+player.sHp));
+  allies.push({ def:s, x:player.x+rnd(-70,70), y:GY, hp, maxHp:hp, face:1, atkT:0, anim:rnd(0,6),
+                bob:rnd(0,6), flash:0, dead:false, healT:0 });
+  burst(player.x, GY-30, 12, s.col, 130); SFX.summon();
+}
+function useUltimate(){
+  if(ultUsed || kills<CH.ult.kills) return;
+  ultUsed=true;
+  const t=MYSUM[4];                                    // the titan is the ultimate
+  const hp=Math.round(t.hp*(1+player.sHp)*1.25);
+  allies.push({ def:t, x:player.x+60, y:GY, hp, maxHp:hp, face:1, atkT:0, anim:0, bob:0,
+                flash:0, dead:false, healT:0, ult:true });
+  setBanner(CH.ult.name, CH.col, 'Your ultimate walks the field');
+  screenFlash(CH.col,0.55); shake=Math.min(24,shake+14); SFX.boss();
+}
+
+/* ==========================================================================
+   12. CASTING
+   ========================================================================== */
+function castBolt(charged){
+  const base = charged? 62*player.chargeMul : 27;
+  const dmg  = base*player.dmgMul;
+  const n    = player.bolts + (charged?2:0);
+  const spread = n>1? 0.11 : 0;
+  for(let i=0;i<n;i++){
+    const off=(i-(n-1)/2)*spread;
+    bolts.push({ x:player.x+player.facing*22, y:GY-46*CS, vx:Math.cos(off)*player.facing*(charged?560:660),
+      vy:Math.sin(off)*180, dmg, r:charged?11:6, col:CH.boltCol, life:1.8,
+      pierce:player.pierce+(charged?2:0), hitSet:new Set(), charged, boom:player.boom });
+  }
+  player.castT = (charged?0.46:0.26)*player.cdMul;
+  charged? SFX.charged() : SFX.bolt(player.bolts);
+  if(charged){ shake=Math.min(14,shake+5); ring(player.x+player.facing*30,GY-46,50,CH.boltCol); }
+}
+
+/* ==========================================================================
+   13. THE FIVE SECOND-POWERS (E mode) — kept from the original, cleaned up
+   ========================================================================== */
+function updatePower(dt){
+  if(!player.powerMode) return;
+  const k=CH.power.key;
+  const cost = {beam:34,frost:22,drain:30,prison:0,vine:0}[k];
+  if(k==='beam' && mouse.down && player.mana>cost*dt){
+    player.mana-=cost*dt;
+    const ang=Math.atan2(mouse.y-(GY-46), mouse.x-player.x);
+    for(const e of enemies){ if(e.dead) continue;
+      const dx=e.x-player.x, dy=(e.y-e.def.r*1.4)-(GY-46);
+      const proj=dx*Math.cos(ang)+dy*Math.sin(ang);
+      if(proj<0||proj>900) continue;
+      const perp=Math.abs(-dx*Math.sin(ang)+dy*Math.cos(ang));
+      if(perp<e.def.r+14) hurtEnemy(e, 62*dt*player.dmgMul, {col:'#fff3c0',quiet:true,pierceBlock:true});
+    }
+  }
+  if(k==='frost' && mouse.down && player.mana>cost*dt){
+    player.mana-=cost*dt;
+    const ang=Math.atan2(mouse.y-(GY-46), mouse.x-player.x), reach=250;
+    for(const e of enemies){ if(e.dead) continue;
+      const dx=e.x-player.x, dy=(e.y-e.def.r*1.4)-(GY-46), d=Math.hypot(dx,dy);
+      if(d>reach) continue;
+      if(Math.abs(((Math.atan2(dy,dx)-ang+Math.PI*3)%6.283)-Math.PI)<0.42){
+        hurtEnemy(e, 40*dt*player.dmgMul, {col:'#a8ecff',quiet:true}); e.slowT=1.0;
+      }
+    }
+    for(let i=0;i<2;i++){ const a=ang+rnd(-0.4,0.4), s=rnd(120,260);
+      parts.push({x:player.x,y:GY-46,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:0.4,max:0.4,col:'#a8ecff',r:rnd(1.5,3)}); }
+  }
+  if(k==='drain' && mouse.down && player.mana>cost*dt){
+    let best=null,bd=1e9;
+    for(const e of enemies){ if(e.dead) continue; const d=Math.hypot(e.x-mouse.x,(e.y-20)-mouse.y); if(d<bd){bd=d;best=e;} }
+    if(best && bd<220){
+      player.mana-=cost*dt;
+      hurtEnemy(best, 58*dt*player.dmgMul, {col:'#ff5566',quiet:true});
+      best.x += (player.x-best.x)*Math.min(1,dt*2.2);
+      healPlayer(11*dt);
+      parts.push({x:best.x,y:best.y-20,vx:(player.x-best.x)*1.6,vy:-30,life:0.35,max:0.35,col:'#ff5566',r:3});
+    }
+  }
+  if(k==='prison'){
+    bonePrisons=bonePrisons.filter(p=>{ p.t-=dt;
+      if(p.e.dead||p.t<=0){ if(p.e) p.e.caged=false; return false; }
+      p.e.caged=true; hurtEnemy(p.e, 26*dt*player.dmgMul, {col:'#cfe8d8',quiet:true});
+      return true; });
+  }
+  if(k==='vine'){
+    vineGrabs=vineGrabs.filter(v=>{ v.t-=dt;
+      if(v.e.dead||v.t<=0){ if(v.e) v.e.grabbed=false; return false; }
+      v.e.grabbed=true;
+      const tx=clamp(mouse.x, player.x-240, player.x+240);
+      v.e.x += (tx-v.e.x)*Math.min(1,dt*2.6);
+      hurtEnemy(v.e, 22*dt*player.dmgMul, {col:'#9ef08a',quiet:true});
+      return true; });
+  }
+}
+function powerClick(){
+  if(!player.powerMode) return;
+  const k=CH.power.key;
+  if(k==='prison' && bonePrisons.length<2 && player.mana>26){
+    let best=null,bd=1e9;
+    for(const e of enemies){ if(e.dead||e.caged) continue; const d=Math.hypot(e.x-mouse.x,(e.y-20)-mouse.y); if(d<bd){bd=d;best=e;} }
+    if(best&&bd<200){ player.mana-=26; bonePrisons.push({e:best,t:4.5}); SFX.summon(); }
+  }
+  if(k==='vine' && vineGrabs.length<3 && player.mana>18){
+    let best=null,bd=1e9;
+    for(const e of enemies){ if(e.dead||e.grabbed) continue; const d=Math.hypot(e.x-mouse.x,(e.y-20)-mouse.y); if(d<bd){bd=d;best=e;} }
+    if(best&&bd<230){ player.mana-=18; vineGrabs.push({e:best,t:4}); SFX.summon(); }
+  }
+}
+
+/* ==========================================================================
+   14. WAVES
+   ========================================================================== */
+function areaDef(){ return AREAS[Math.min(world,AREAS.length-1)]; }
+function startWave(){
+  const A=areaDef();
+  const count = A.base + wave + world*2;
+  spawnQueue=[];
+  for(let i=0;i<count;i++) spawnQueue.push(pick(A.types));
+  waveEnemiesLeft=count; spawnT=0;
+  setBanner(A.name+' — WAVE '+(wave+1), CH.col, 'Wave '+(wave+1)+' of '+A.waves);
+  SFX.wave();
+}
+function spawnEnemy(type){
+  const def=ENEMIES[type];
+  const elite = Math.random()<0.09 && world>0;
+  const hpMul = (1 + world*0.55 + wave*0.10) * (elite?2.8:1);
+  const side = Math.random()<0.5?-1:1;
+  enemies.push({
+    def, type, elite,
+    x: side<0? -40 : W+40, y:GY, face:-side,
+    hp: def.hp*hpMul, maxHp: def.hp*hpMul,
+    dmg: def.dmg*(1+world*0.12)*(elite?1.8:1),
+    spd: def.spd*(1+world*0.16+wave*0.03)*(elite?1.35:1),
+    atkT:0, anim:rnd(0,6), flash:0, slowT:0, dead:false,
+    windup:0, charging:false, healT:rnd(0,2), rage:false, caged:false, grabbed:false,
+  });
+}
+function waveCleared(){
+  wave++;
+  healPlayer(player.maxHp*0.22);        // a breather between waves
+  player.mana=player.maxMana;
+  const A=areaDef();
+  if(wave>=A.waves){
+    wave=0; world++;
+    if(world>=AREAS.length){ startBoss(); return; }
+    setBanner(AREAS[world].name, CH.col, 'The siege pushes deeper');
+  }
+  startWave();
+}
+function startBoss(){
+  const b=BOSSES[champKey];
+  boss={ def:b, x:W-140, y:GY, hp:b.hp, maxHp:b.hp, face:-1, atkT:1.4, sumT:3,
+         slamT:4, anim:0, flash:0, shield:0, dead:false };
+  bossPhase=0;
+  setBanner(b.name, b.col, 'The final stand');
+  screenFlash(b.col,0.6); shake=22; SFX.boss();
+}
+
+/* ==========================================================================
+   15. UPDATE
+   ========================================================================== */
+function update(dt){
+  runTime+=dt;
+  if(hitStop>0){ hitStop-=dt; dt*=0.2; }
+
+  /* ---- player ---- */
+  const p=player;
+  p.castT=Math.max(0,p.castT-dt); p.rollCdT=Math.max(0,p.rollCdT-dt);
+  p.iframe=Math.max(0,p.iframe-dt); p.hurtT=Math.max(0,p.hurtT-dt);
+  p.mana=Math.min(p.maxMana, p.mana + 17*p.manaRegen*dt);
+  if(p.regen) p.hp=Math.min(p.maxHp, p.hp+p.regen*dt);
+
+  if(p.rollT>0){ p.rollT-=dt; p.x += (p.rollDir||1)*620*dt; p.iframe=Math.max(p.iframe,0.05); }
+  else {
+    let mv=0;
+    if(keys['a']||keys['arrowleft']) mv-=1;
+    if(keys['d']||keys['arrowright']) mv+=1;
+    if(mv){ p.x += mv*p.spd*p.spdMul*dt; p.facing=mv; p.anim+=dt*9; }
+  }
+  if(!isFinite(p.x)) p.x=W/2;                 // never let a bad value poison the world
+  p.x=clamp(p.x, 26, W-26);
+  if(!p.powerMode) p.facing = (mouse.x>p.x)?1:-1;
+
+  /* charged cast */
+  if(p.charging){ p.chargeT+=dt; if(p.mana>0) p.mana-=6*dt; }
+
+  /* thorns aura */
+  if(p.thorns){ for(const e of enemies){ if(!e.dead && Math.abs(e.x-p.x)<52)
+    hurtEnemy(e, p.thorns*dt, {quiet:true, col:'#ffb14d', noCrit:true}); } }
+
+  updatePower(dt);
+
+  /* ---- spawn the wave in over time ---- */
+  if(!boss && spawnQueue.length){
+    spawnT-=dt;
+    if(spawnT<=0){ spawnT=Math.max(0.24, 0.8-world*0.08); spawnEnemy(spawnQueue.shift()); }
+  }
+
+  /* ---- enemies ---- */
+  for(const e of enemies){
+    if(e.dead) continue;
+    e.flash=Math.max(0,e.flash-dt); e.slowT=Math.max(0,e.slowT-dt);
+    e.anim+=dt*6; e.atkT-=dt;
+    const D=e.def;
+    if(e.caged || e.grabbed) continue;                     // held in place by your power
+
+    const slow = e.slowT>0?0.45:1;
+    const dx = p.x-e.x, dist=Math.abs(dx);
+    e.face = dx>0?1:-1;
+
+    /* zealot rages when hurt */
+    if(D.enrage && !e.rage && e.hp<e.maxHp*0.4){ e.rage=true; e.spd*=1.9; e.dmg*=1.4;
+      burst(e.x,e.y-30,16,'#ff5b4d',180); }
+
+    /* cleric heals its friends */
+    if(D.healer){ e.healT-=dt;
+      if(e.healT<=0){ e.healT=3;
+        for(const o of enemies){ if(o.dead||o===e) continue;
+          if(Math.abs(o.x-e.x)<190 && o.hp<o.maxHp){ o.hp=Math.min(o.maxHp,o.hp+22);
+            addFloat(o.x,o.y-46,'+22','#f0e0a0'); burst(o.x,o.y-30,5,'#f0e0a0',70); } } } }
+
+    /* lancer winds up then charges — you can dodge it */
+    if(D.charger){
+      if(e.charging){ e.x += e.face*380*dt*slow; e.chargeT-=dt;
+        if(Math.abs(p.x-e.x)<34) { hurtPlayer(e.dmg); e.charging=false; }
+        if(e.chargeT<=0) e.charging=false;
+        continue; }
+      if(e.windup>0){ e.windup-=dt; if(e.windup<=0){ e.charging=true; e.chargeT=0.75; } continue; }
+      if(dist<300 && e.atkT<=0){ e.windup=0.6; e.atkT=3.2; ring(e.x,e.y-24,44,'#ffd24d'); continue; }
+    }
+    /* golem slams the ground — telegraphed ring */
+    if(D.slam){
+      if(e.windup>0){ e.windup-=dt;
+        if(e.windup<=0){ ring(e.x,GY,150,'#ff8a4d'); shake=Math.min(18,shake+9);
+          if(Math.abs(p.x-e.x)<150) hurtPlayer(e.dmg);
+          for(const a of allies) if(!a.dead && Math.abs(a.x-e.x)<150) hurtAlly(a,e.dmg*0.7); }
+        continue; }
+      if(dist<170 && e.atkT<=0){ e.windup=0.75; e.atkT=3.4; ring(e.x,GY,150,'#ffd24d'); continue; }
+    }
+    /* archers & casters stop and shoot */
+    const shootRange = D.ranged || D.caster;
+    if(shootRange){
+      if(dist>shootRange){ e.x += e.face*e.spd*slow*dt; }
+      else if(e.atkT<=0){
+        e.atkT = D.caster? 2.4 : 1.9;
+        eBolts.push({ x:e.x, y:e.y-34, vx:e.face*(D.caster?300:420), vy:0,
+          dmg:e.dmg, r:D.caster?11:6, col:D.caster?'#b08fe8':'#d8e8b0', life:3, aoe:!!D.caster });
+      }
+      continue;
+    }
+    /* everyone else walks to the nearest target — but your summons are far more
+       tempting than you are, and Guardians practically taunt them */
+    let tgt=null, bestD=dist*1.7;                          // you look "further away" than you are
+    for(const a of allies){ if(a.dead) continue;
+      const w = a.def.role==='guardian'? 0.35 : 0.8;
+      const d = Math.abs(a.x-e.x)*w;
+      if(d<bestD){ bestD=d; tgt=a; } }
+    const tx = tgt? tgt.x : p.x;
+    const tdx=tx-e.x; e.face = tdx>0?1:-1;
+    if(Math.abs(tdx) > (tgt? 26 : 30)) e.x += e.face*e.spd*slow*dt;
+    else if(e.atkT<=0){
+      e.atkT = 1.5;
+      if(tgt) hurtAlly(tgt, e.dmg); else hurtPlayer(e.dmg);
+      burst(e.x+e.face*20, e.y-30, 5, '#ff8a6a', 90);
+    }
+  }
+
+  /* ---- allies ---- */
+  for(const a of allies){
+    if(a.dead) continue;
+    a.flash=Math.max(0,a.flash-dt); a.atkT-=dt; a.anim+=dt*7; a.bob+=dt*3;
+    const D=a.def;
+    const dmgOut = D.dmg*(1+player.sDmg);
+
+    if(D.role==='mender'){                                  // menders heal instead of fighting
+      a.healT-=dt;
+      const home = player.x - player.facing*46;
+      a.x += (home-a.x)*Math.min(1,dt*2.4);
+      if(a.healT<=0){ a.healT=2.6;
+        healPlayer(16);
+        for(const o of allies) if(!o.dead && o!==a && o.hp<o.maxHp){
+          o.hp=Math.min(o.maxHp,o.hp+22); addFloat(o.x,o.y-40,'+22',D.col); }
+        ring(a.x,a.y-30,70,D.col);
+      }
+      continue;
+    }
+    if(allyMode==='defend'){                                 // hold a ring around you
+      const live=allies.filter(x=>!x.dead), i=live.indexOf(a);
+      const home = player.x + Math.cos(i/Math.max(1,live.length)*6.283)*82;
+      a.x += (home-a.x)*Math.min(1,dt*3);
+      const near = enemies.find(e=>!e.dead && Math.abs(e.x-a.x)<40);
+      if(near && a.atkT<=0){ a.atkT=0.85; hurtEnemy(near, dmgOut, {fromAlly:true, col:D.col}); }
+      continue;
+    }
+    /* attack mode: find the nearest enemy (or the boss) */
+    let tgt=boss&&!boss.dead?boss:null, bd=tgt?Math.abs(tgt.x-a.x):1e9;
+    for(const e of enemies){ if(e.dead) continue; const d=Math.abs(e.x-a.x); if(d<bd){bd=d;tgt=e;} }
+    if(!tgt){ a.x += (player.x-a.x)*Math.min(1,dt*1.6); continue; }
+    a.face = tgt.x>a.x?1:-1;
+    const reach = D.range || 34;
+    if(bd>reach) a.x += a.face*D.spd*dt;
+    else if(a.atkT<=0){
+      if(D.range){                                           // archers fire a shot
+        a.atkT=1.15;
+        bolts.push({ x:a.x+a.face*16, y:a.y-30, vx:a.face*620, vy:0, dmg:dmgOut, r:5, col:D.col,
+                     life:1.6, pierce:0, hitSet:new Set(), fromAlly:true, slow:D.slow });
+      } else {
+        a.atkT = D.role==='titan'?1.05:0.8;
+        if(tgt===boss) hurtBoss(dmgOut); else hurtEnemy(tgt, dmgOut, {fromAlly:true, col:D.col});
+        burst(a.x+a.face*18, a.y-26, 4, D.col, 90);
+      }
+    }
+  }
+
+  /* ---- your bolts ---- */
+  for(const b of bolts){
+    b.x+=b.vx*dt; b.y+=b.vy*dt; b.life-=dt;
+    if(b.life<=0||b.x<-60||b.x>W+60) { b.dead=true; continue; }
+    if(boss && !boss.dead && !b.hitSet.has(boss) && Math.abs(b.x-boss.x)<50 && b.y>GY-150){
+      b.hitSet.add(boss); hurtBoss(b.dmg);
+      if(b.boom) explode(b.x,b.y,b.dmg*0.5,b.col);
+      if(b.pierce-->0){} else b.dead=true;
+      continue;
+    }
+    for(const e of enemies){
+      if(e.dead||b.hitSet.has(e)) continue;
+      /* everyone stands on the ground line, so the hit box reaches from the
+         enemy's feet up over its head (tall types like the golem reach higher) */
+      const top = e.y - Math.max(66, e.def.r*3.4)*CS;
+      if(Math.abs(b.x-e.x)<e.def.r+b.r && b.y>top && b.y<e.y){
+        b.hitSet.add(e);
+        hurtEnemy(e, b.dmg, {col:b.col, fromAlly:b.fromAlly});
+        if(b.slow) e.slowT=1.2;
+        if(b.boom) explode(b.x,b.y,b.dmg*0.5,b.col);
+        if(player.chain && !b.fromAlly && !b.chained){
+          b.chained=true;
+          let n=null,nd=1e9;
+          for(const o of enemies){ if(o.dead||o===e) continue; const d=Math.abs(o.x-e.x); if(d<220&&d<nd){nd=d;n=o;} }
+          if(n){ hurtEnemy(n, b.dmg*0.6, {col:'#8fd8ff'}); lightning(e.x,e.y-24,n.x,n.y-24); }
+        }
+        if(b.pierce-->0) continue;
+        b.dead=true; break;
+      }
+    }
+  }
+  bolts=bolts.filter(b=>!b.dead);
+
+  /* ---- enemy bolts ---- */
+  for(const b of eBolts){
+    b.x+=b.vx*dt; b.y+=b.vy*dt; b.life-=dt;
+    if(b.life<=0||b.x<-60||b.x>W+60){ b.dead=true; continue; }
+    if(Math.abs(b.x-player.x)<20 && Math.abs(b.y-(GY-42))<40){
+      hurtPlayer(b.dmg); b.dead=true;
+      if(b.aoe){ ring(b.x,GY,90,b.col); for(const a of allies) if(!a.dead&&Math.abs(a.x-b.x)<90) hurtAlly(a,b.dmg*0.5); }
+      continue;
+    }
+    for(const a of allies){ if(a.dead) continue;
+      if(Math.abs(b.x-a.x)<22 && Math.abs(b.y-(a.y-26))<34){ hurtAlly(a,b.dmg); b.dead=true; break; } }
+  }
+  eBolts=eBolts.filter(b=>!b.dead);
+
+  /* ---- boss ---- */
+  if(boss && !boss.dead) updateBoss(dt);
+
+  /* ---- clean up & wave progress ---- */
+  enemies=enemies.filter(e=>!e.dead);
+  allies=allies.filter(a=>!a.dead);
+  if(!boss && !spawnQueue.length && enemies.length===0 && running && !gameOver){
+    waveCleared();
+  }
+
+  /* ---- effects ---- */
+  for(const q of parts){ q.life-=dt; q.vy+=340*dt; q.x+=q.vx*dt; q.y+=q.vy*dt; }
+  parts=parts.filter(q=>q.life>0);
+  for(const f of floats){ f.life-=dt; f.y+=f.vy*dt; f.vy*=0.93; }
+  floats=floats.filter(f=>f.life>0);
+  for(const r of rings){ r.life-=dt; r.r += (r.max-r.r)*Math.min(1,dt*9)+dt*40; }
+  rings=rings.filter(r=>r.life>0);
+  for(const pl of pools){ pl.life-=dt;
+    for(const e of enemies) if(!e.dead && Math.abs(e.x-pl.x)<pl.r) hurtEnemy(e, pl.dmg*dt, {quiet:true,noCrit:true,col:pl.col}); }
+  pools=pools.filter(pl=>pl.life>0);
+  if(banner){ banner.life-=dt; if(banner.life<=0) banner=null; }
+  if(flash){ flash.a-=dt*1.6; if(flash.a<=0) flash=null; }
+  shake=Math.max(0,shake-dt*46);
+
+  /* ---- hand out any level-up choices once the screen is calm ---- */
+  if(pendingLevels>0 && !upScrOpen) openUpgrade();
+}
+function explode(x,y,dmg,col){
+  ring(x,y,86,col); burst(x,y,14,col,190);
+  for(const e of enemies) if(!e.dead && Math.abs(e.x-x)<86) hurtEnemy(e,dmg,{quiet:true,col});
+}
+function lightning(x1,y1,x2,y2){ rings.push({x:(x1+x2)/2,y:(y1+y2)/2,r:10,max:Math.abs(x2-x1)/2+20,col:'#8fd8ff',life:0.22}); }
+
+function hurtBoss(d){
+  if(!boss||boss.dead) return;
+  if(boss.shield>0){ boss.shield-=d; boss.hp=Math.min(boss.maxHp, boss.hp+d*0.25);
+    addFloat(boss.x, GY-170, 'ABSORBED', '#8fd8ff'); return; }
+  if(Math.random()<player.crit){ d*=2; addFloat(boss.x,GY-160,Math.round(d),'#ffd24d',true); }
+  else addFloat(boss.x, GY-160, Math.round(d), '#fff');
+  boss.hp-=d; boss.flash=0.08;
+  burst(boss.x, GY-90, 5, boss.def.col, 130);
+  const ph=Math.floor((1-boss.hp/boss.maxHp)*4);
+  if(ph>bossPhase){ bossPhase=ph; screenFlash(boss.def.col,0.5); shake=18;
+    setBanner('PHASE '+(bossPhase+1), boss.def.col,'The '+boss.def.name+' grows stronger'); SFX.boss(); }
+  if(boss.hp<=0 && !boss.dead){ boss.hp=0; boss.dead=true; endRun(true); }
+}
+function updateBoss(dt){
+  const b=boss; b.anim+=dt; b.flash=Math.max(0,b.flash-dt);
+  b.atkT-=dt; b.sumT-=dt; b.slamT-=dt;
+  if(b.shield>0) b.shield-=dt*18;
+  const dx=player.x-b.x; b.face=dx>0?1:-1;
+  const spd=34+bossPhase*11;
+  if(Math.abs(dx)>200) b.x += b.face*spd*dt;
+  if(b.atkT<=0){
+    b.atkT = 1.5-bossPhase*0.26;
+    const n = bossPhase>=2?3:1;
+    for(let i=0;i<n;i++){
+      const off=(i-(n-1)/2)*0.16;
+      eBolts.push({ x:b.x+b.face*40, y:GY-100, vx:b.face*Math.cos(off)*380, vy:Math.sin(off)*220,
+        dmg:20+bossPhase*7, r:10, col:b.def.col, life:3 });
+    }
+  }
+  if(b.sumT<=0){ b.sumT=Math.max(4, 9-bossPhase*1.6);
+    const A=AREAS[AREAS.length-1];
+    for(let i=0;i<2+bossPhase;i++) spawnEnemy(pick(A.types));
+  }
+  if(b.slamT<=0){ b.slamT=6-bossPhase;
+    ring(b.x,GY,220,b.def.col); shake=Math.min(20,shake+10);
+    for(const a of allies) if(!a.dead && Math.abs(a.x-b.x)<220) hurtAlly(a, 40+bossPhase*10);
+    if(Math.abs(player.x-b.x)<220) hurtPlayer(22+bossPhase*6);
+    b.shield=200+bossPhase*90;
+  }
+}
+
+/* ==========================================================================
+   16. DRAW
+   ========================================================================== */
+function draw(){
+  const A=areaDef();
+  const g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0, boss?'#2a0810':A.sky[0]); g.addColorStop(1, boss?'#12060a':A.sky[1]);
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+
+  ctx.save();
+  if(shake>0.4) ctx.translate(rnd(-shake,shake)*0.5, rnd(-shake,shake)*0.5);
+
+  /* --- moon --- */
+  const mx=W*0.80, my=GY*0.24;
+  const mg=ctx.createRadialGradient(mx,my,4,mx,my,90);
+  mg.addColorStop(0,'rgba(255,240,210,0.30)'); mg.addColorStop(1,'rgba(255,240,210,0)');
+  ctx.fillStyle=mg; ctx.beginPath(); ctx.arc(mx,my,90,0,7); ctx.fill();
+  ctx.fillStyle='rgba(255,246,224,0.85)'; ctx.beginPath(); ctx.arc(mx,my,26,0,7); ctx.fill();
+  ctx.fillStyle='rgba(0,0,0,0.10)'; ctx.beginPath(); ctx.arc(mx-8,my-5,5,0,7); ctx.fill();
+  ctx.beginPath(); ctx.arc(mx+7,my+8,7,0,7); ctx.fill();
+
+  /* --- stars --- */
+  ctx.fillStyle='rgba(255,255,255,0.5)';
+  for(let i=0;i<80;i++){ const x=(i*137.5)%W, y=(i*79.3)%(GY*0.72);
+    ctx.globalAlpha=0.12+0.3*Math.abs(Math.sin(runTime*0.6+i)); ctx.fillRect(x,y,1.7,1.7); }
+  ctx.globalAlpha=1;
+
+  /* --- far mountains --- */
+  ctx.fillStyle='rgba(0,0,0,0.26)';
+  ctx.beginPath(); ctx.moveTo(0,GY);
+  for(let i=0;i<=10;i++){ const x=i*W/10; ctx.lineTo(x, GY - 90 - Math.abs(Math.sin(i*1.7))*120); }
+  ctx.lineTo(W,GY); ctx.closePath(); ctx.fill();
+
+  /* --- YOUR FORTRESS: a great wall behind you, the thing you're defending --- */
+  const wallTop = GY - GY*0.46, wallH = GY-wallTop;
+  ctx.fillStyle='rgba(0,0,0,0.42)'; ctx.fillRect(0, wallTop, W, wallH);
+  ctx.fillStyle='rgba(255,255,255,0.030)';
+  for(let x=0;x<W;x+=46) ctx.fillRect(x, wallTop, 2, wallH);          // stone seams
+  for(let y=wallTop;y<GY;y+=34) ctx.fillRect(0, y, W, 1.5);
+  ctx.fillStyle='rgba(0,0,0,0.42)';                                    // battlements
+  for(let x=0;x<W;x+=52) ctx.fillRect(x, wallTop-22, 30, 24);
+  /* two great towers */
+  for(const tx of [W*0.13, W*0.87]){
+    ctx.fillStyle='rgba(0,0,0,0.55)';
+    ctx.fillRect(tx-46, wallTop-96, 92, wallH+96);
+    for(let i=0;i<4;i++) ctx.fillRect(tx-46+i*24, wallTop-120, 15, 26);
+    ctx.fillStyle=CH? CH.col:'#ffd77a'; ctx.globalAlpha=0.30;          // lit windows
+    ctx.fillRect(tx-9, wallTop-64, 18, 26); ctx.globalAlpha=1;
+  }
+  /* hanging banners in your champion's colour */
+  if(CH){ ctx.globalAlpha=0.34; ctx.fillStyle=CH.col;
+    for(let i=0;i<5;i++){ const bx=W*(0.24+i*0.13);
+      ctx.beginPath(); ctx.moveTo(bx-11,wallTop+6); ctx.lineTo(bx+11,wallTop+6);
+      ctx.lineTo(bx+11,wallTop+62); ctx.lineTo(bx,wallTop+52); ctx.lineTo(bx-11,wallTop+62);
+      ctx.closePath(); ctx.fill(); }
+    ctx.globalAlpha=1; }
+
+  /* --- ground --- */
+  ctx.fillStyle=A.ground; ctx.fillRect(0,GY,W,H-GY);
+  ctx.fillStyle='rgba(255,255,255,0.06)'; ctx.fillRect(0,GY,W,3);
+  ctx.fillStyle='rgba(0,0,0,0.16)';                                    // paving
+  for(let x=(runTime*0%64);x<W;x+=64) ctx.fillRect(x, GY+8, 2, H-GY);
+  /* drifting embers for atmosphere */
+  ctx.fillStyle=CH? CH.col:'#ffd77a';
+  for(let i=0;i<16;i++){
+    const t=(runTime*0.35+i*0.6)%1;
+    ctx.globalAlpha=0.25*(1-t);
+    ctx.fillRect((i*211.7)%W, GY-10-t*GY*0.55, 2, 2);
+  }
+  ctx.globalAlpha=1;
+
+  /* pools */
+  for(const pl of pools){ ctx.globalAlpha=Math.min(0.5,pl.life*0.4); ctx.fillStyle=pl.col;
+    ctx.beginPath(); ctx.ellipse(pl.x,GY+4,pl.r,pl.r*0.28,0,0,7); ctx.fill(); }
+  ctx.globalAlpha=1;
+
+  /* shadows */
+  ctx.fillStyle='rgba(0,0,0,0.34)';
+  const shadow=(x,r)=>{ ctx.beginPath(); ctx.ellipse(x,GY+3,r,r*0.3,0,0,7); ctx.fill(); };
+  for(const e of enemies) shadow(e.x, e.def.r*1.1*CS);
+  for(const a of allies) shadow(a.x, 16*CS);
+  if(boss) shadow(boss.x, 46*CS);
+  shadow(player.x, 18*CS);
+
+  /* rings */
+  for(const r of rings){ ctx.globalAlpha=Math.min(0.85,r.life*2.4); ctx.strokeStyle=r.col; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.ellipse(r.x,r.y||GY,r.r,r.r*0.34,0,0,7); ctx.stroke(); }
+  ctx.globalAlpha=1;
+
+  /* boss */
+  if(boss && !boss.dead){
+    const s=(1.15+Math.sin(boss.anim*2)*0.02)*CS;
+    drawParts(boss.def.parts, boss.x, GY, s, boss.face<0, {glow:boss.def.col, glowSize:26,
+      tint: boss.flash>0?'#fff':null});
+    if(boss.shield>0){ ctx.strokeStyle=boss.def.col; ctx.globalAlpha=0.55; ctx.lineWidth=4;
+      ctx.beginPath(); ctx.arc(boss.x, GY-90, 88, 0, 7); ctx.stroke(); ctx.globalAlpha=1; }
+  }
+
+  /* enemies */
+  for(const e of enemies){
+    const D=e.def, bob=Math.sin(e.anim)*1.4;
+    const s = (D===ENEMIES.golem?1.05:0.98)*(e.elite?1.22:1)*CS;
+    drawParts(D.parts, e.x, GY+bob, s, e.face<0, {tint: e.flash>0?'#fff':null,
+      glow: e.elite?'#ffd24d':(e.rage?'#ff5b4d':null), glowSize:e.elite?16:12});
+    if(e.windup>0){ ctx.fillStyle='#ffd24d'; ctx.globalAlpha=0.6+Math.sin(runTime*30)*0.3;
+      ctx.beginPath(); ctx.arc(e.x, GY-D.r*2.8*CS, 7, 0, 7); ctx.fill(); ctx.globalAlpha=1; }
+    if(e.caged) drawCage(e.x, GY);
+    if(e.grabbed){ ctx.strokeStyle='#5ea84a'; ctx.lineWidth=5; ctx.beginPath();
+      ctx.moveTo(player.x,GY-10); ctx.quadraticCurveTo((player.x+e.x)/2, GY+16, e.x, GY-10); ctx.stroke(); }
+    /* hp bar */
+    if(e.hp<e.maxHp){ const w=Math.max(24,D.r*2.2*CS), yb=GY-D.r*3.1*CS;
+      ctx.fillStyle='rgba(0,0,0,.6)'; ctx.fillRect(e.x-w/2, yb, w, 4);
+      ctx.fillStyle=e.elite?'#ffd24d':'#e05a4a'; ctx.fillRect(e.x-w/2, yb, w*(e.hp/e.maxHp), 4); }
+  }
+
+  /* allies */
+  for(const a of allies){
+    const D=a.def, bob=D.fly? Math.sin(a.bob)*5-8 : Math.sin(a.anim)*1.2;
+    const s=(D.role==='titan'?1.0:0.95)*(a.ult?1.12:1)*CS;
+    drawParts(D.parts, a.x, GY+bob, s, a.face<0, {tint:a.flash>0?'#fff':null, glow:D.col, glowSize:D.role==='titan'?22:10});
+    if(a.hp<a.maxHp){ const yb=GY-56*CS; ctx.fillStyle='rgba(0,0,0,.6)'; ctx.fillRect(a.x-14, yb, 28, 3);
+      ctx.fillStyle=D.col; ctx.fillRect(a.x-14, yb, 28*(a.hp/a.maxHp), 3); }
+  }
+
+  /* player */
+  drawPlayer();
+
+  /* bolts */
+  for(const b of bolts){ ctx.shadowColor=b.col; ctx.shadowBlur=16; ctx.fillStyle=b.col;
+    ctx.beginPath(); ctx.arc(b.x,b.y,b.r,0,7); ctx.fill();
+    ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(b.x,b.y,b.r*0.45,0,7); ctx.fill(); ctx.shadowBlur=0; }
+  for(const b of eBolts){ ctx.shadowColor=b.col; ctx.shadowBlur=14; ctx.fillStyle=b.col;
+    ctx.beginPath(); ctx.arc(b.x,b.y,b.r,0,7); ctx.fill(); ctx.shadowBlur=0; }
+
+  /* the beam / cone visuals */
+  drawPowerFx();
+
+  /* particles */
+  for(const q of parts){ ctx.globalAlpha=Math.max(0,q.life/q.max); ctx.fillStyle=q.col;
+    ctx.beginPath(); ctx.arc(q.x,q.y,q.r*(q.life/q.max),0,7); ctx.fill(); }
+  ctx.globalAlpha=1;
+
+  /* floating numbers */
+  ctx.textAlign='center';
+  for(const f of floats){ ctx.globalAlpha=Math.min(1,f.life*1.6);
+    ctx.font='900 '+(f.big?24:16)+'px Cinzel, serif';
+    ctx.fillStyle='#000'; ctx.fillText(f.txt,f.x+1.5,f.y+1.5);
+    ctx.fillStyle=f.col; ctx.fillText(f.txt,f.x,f.y); }
+  ctx.globalAlpha=1; ctx.textAlign='left';
+
+  ctx.restore();
+
+  if(flash){ ctx.globalAlpha=Math.max(0,flash.a); ctx.fillStyle=flash.col; ctx.fillRect(0,0,W,H); ctx.globalAlpha=1; }
+  drawHUD();
+}
+function drawCage(x,y){
+  ctx.strokeStyle='#e6ebdd'; ctx.lineWidth=3; ctx.globalAlpha=0.9;
+  for(let i=-2;i<=2;i++){ ctx.beginPath(); ctx.moveTo(x+i*9,y); ctx.lineTo(x+i*7,y-52); ctx.stroke(); }
+  ctx.beginPath(); ctx.ellipse(x,y-52,18,6,0,0,7); ctx.stroke();
+  ctx.globalAlpha=1;
+}
+function drawPlayer(){
+  const p=player, bob=Math.sin(p.anim)*1.5;
+  if(p.rollT>0){ ctx.save(); ctx.translate(p.x,GY-24); ctx.rotate(p.rollDir*(0.32-p.rollT)*10);
+    drawParts(CH.parts,0,24*CS,0.95*CS,p.facing<0,{glow:CH.col,glowSize:12}); ctx.restore(); }
+  else drawParts(CH.parts, p.x, GY+bob, CS, p.facing<0,
+    {glow:CH.col, glowSize:p.charging? 16+p.chargeT*24 : 12, tint:p.hurtT>0?'#ff9a9a':null});
+  if(p.iframe>0 && p.rollT<=0){ ctx.strokeStyle='#fff'; ctx.globalAlpha=0.4;
+    ctx.beginPath(); ctx.arc(p.x,GY-30,30,0,7); ctx.stroke(); ctx.globalAlpha=1; }
+  if(p.charging && p.chargeT>0.45){                       // charge-up ring
+    ctx.strokeStyle=CH.boltCol; ctx.lineWidth=3; ctx.globalAlpha=0.8;
+    ctx.beginPath(); ctx.arc(p.x+p.facing*26, GY-46, 10+Math.min(20,p.chargeT*22), 0, 7); ctx.stroke();
+    ctx.globalAlpha=1;
+  }
+}
+function drawPowerFx(){
+  if(!player.powerMode) return;
+  const k=CH.power.key;
+  if(k==='beam' && mouse.down){
+    const ang=Math.atan2(mouse.y-(GY-46), mouse.x-player.x);
+    ctx.save(); ctx.globalAlpha=0.85; ctx.strokeStyle='#fff3c0'; ctx.lineWidth=13; ctx.shadowColor='#ffd700'; ctx.shadowBlur=26;
+    ctx.beginPath(); ctx.moveTo(player.x,GY-46);
+    ctx.lineTo(player.x+Math.cos(ang)*900, GY-46+Math.sin(ang)*900); ctx.stroke();
+    ctx.strokeStyle='#fff'; ctx.lineWidth=5; ctx.stroke(); ctx.restore();
+  }
+  if(k==='frost' && mouse.down){
+    const ang=Math.atan2(mouse.y-(GY-46), mouse.x-player.x);
+    ctx.save(); ctx.globalAlpha=0.28; ctx.fillStyle='#a8ecff';
+    ctx.beginPath(); ctx.moveTo(player.x,GY-46);
+    ctx.arc(player.x,GY-46,250,ang-0.42,ang+0.42); ctx.closePath(); ctx.fill(); ctx.restore();
+  }
+  if(k==='drain' && mouse.down){
+    ctx.strokeStyle='#ff5566'; ctx.globalAlpha=0.5; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.moveTo(player.x,GY-46); ctx.lineTo(mouse.x,mouse.y); ctx.stroke(); ctx.globalAlpha=1;
+  }
+  if(k==='vine'||k==='prison'){
+    ctx.strokeStyle=CH.col; ctx.globalAlpha=0.35; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.arc(mouse.x,mouse.y,22,0,7); ctx.stroke(); ctx.globalAlpha=1;
+  }
+}
+
+/* ---------- HUD ---------- */
+function bar(x,y,w,h,frac,c1,c2,label,val){
+  ctx.fillStyle='rgba(0,0,0,.55)'; rr(x-3,y-3,w+6,h+6,5); ctx.fill();
+  ctx.fillStyle='#241d3f'; rr(x,y,w,h,4); ctx.fill();
+  const g=ctx.createLinearGradient(x,0,x+w,0); g.addColorStop(0,c1); g.addColorStop(1,c2);
+  ctx.fillStyle=g; rr(x,y,Math.max(0,w*frac),h,4); ctx.fill();
+  ctx.font='11px Cinzel, serif'; ctx.fillStyle='#cfc6f5'; ctx.textAlign='left';
+  ctx.fillText(label, x, y-6);
+  if(val){ ctx.textAlign='right'; ctx.fillText(val, x+w, y-6); ctx.textAlign='left'; }
+}
+function rr(x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r);
+  ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+
+function drawHUD(){
+  const p=player, bw=Math.min(300,W*0.26);
+  bar(20,26,bw,15, p.hp/p.maxHp, '#c02a3a','#ff6a6a','HEALTH', Math.ceil(p.hp)+' / '+p.maxHp);
+  bar(20,60,bw,9,  p.mana/p.maxMana, '#2a6ac0','#6ac0ff','POWER');
+  const need=XP_CURVE[p.lvl]||XP_CURVE[XP_CURVE.length-1];
+  const prev=XP_CURVE[p.lvl-1]||0;
+  bar(20,86,bw,7, clamp((p.xp-prev)/Math.max(1,need-prev),0,1), '#7a3fd4','#c084fc',
+      'LEVEL '+p.lvl+' — '+rankName());
+
+  /* centre: wave / area */
+  ctx.textAlign='center'; ctx.font='700 17px Cinzel, serif'; ctx.fillStyle=CH.col;
+  if(boss) ctx.fillText(boss.def.name, W/2, 34);
+  else ctx.fillText(areaDef().name+' — WAVE '+(wave+1)+' / '+areaDef().waves, W/2, 34);
+  ctx.font='12px IM Fell English, serif'; ctx.fillStyle='#9d94c4';
+  ctx.fillText(boss? 'PHASE '+(bossPhase+1)+' OF 4'
+    : (enemies.length+spawnQueue.length)+' enemies remain', W/2, 54);
+
+  /* boss bar */
+  if(boss && !boss.dead){
+    const w=Math.min(560,W*0.5);
+    ctx.fillStyle='rgba(0,0,0,.6)'; rr(W/2-w/2-3,63,w+6,16,5); ctx.fill();
+    ctx.fillStyle='#2a1020'; rr(W/2-w/2,66,w,10,4); ctx.fill();
+    ctx.fillStyle=boss.def.col; rr(W/2-w/2,66,w*Math.max(0,boss.hp/boss.maxHp),10,4); ctx.fill();
+    if(boss.shield>0){ ctx.fillStyle='#8fd8ff'; rr(W/2-w/2,66,w*Math.min(1,boss.shield/500),4,2); ctx.fill(); }
+  }
+
+  /* right: score */
+  ctx.textAlign='right'; ctx.font='12px Cinzel, serif'; ctx.fillStyle='#9d94c4';
+  ctx.fillText('SCORE', W-20, 30);
+  ctx.font='900 27px Cinzel, serif'; ctx.fillStyle='#ffd77a'; ctx.fillText(score, W-20, 58);
+  ctx.font='11px IM Fell English, serif'; ctx.fillStyle='#8e86b4';
+  ctx.fillText(kills+' slain  ·  best '+save.best, W-20, 76);
+
+  /* summon bar (bottom-left) */
+  const sx=20, sy=H-88;
+  ctx.textAlign='left'; ctx.font='11px Cinzel, serif'; ctx.fillStyle='#9d94c4';
+  ctx.fillText('SUMMONS  ['+(allyMode==='attack'?'⚔ ATTACK':'🛡 DEFEND')+' — T]', sx, sy-8);
+  for(let i=0;i<MYSUM.length;i++){
+    const s=MYSUM[i], x=sx+i*66, un=kills>=s.unlock, sel=i===chosenSummon;
+    ctx.fillStyle= sel?'rgba(255,255,255,.10)':'rgba(0,0,0,.5)'; rr(x,sy,60,58,8); ctx.fill();
+    ctx.strokeStyle= sel? s.col : '#2b2545'; ctx.lineWidth=2; rr(x,sy,60,58,8); ctx.stroke();
+    if(un){
+      drawParts(s.parts, x+30, sy+46, s.role==='titan'?0.32:0.52, false, {glow:s.col,glowSize:6});
+      ctx.fillStyle='#cfc6f5'; ctx.font='9px Cinzel, serif'; ctx.textAlign='center';
+      ctx.fillText(aliveOf(s.key)+'/'+(s.max+(s.role==='titan'?0:player.sCap)), x+30, sy+55);
+    } else {
+      ctx.fillStyle='#4a4270'; ctx.font='18px serif'; ctx.textAlign='center'; ctx.fillText('🔒', x+30, sy+32);
+      ctx.font='9px Cinzel, serif'; ctx.fillText(s.unlock+' kills', x+30, sy+48);
+    }
+    ctx.fillStyle= sel? s.col : '#6f688f'; ctx.font='9px Cinzel, serif';
+    ctx.fillText(String(i+1), x+30, sy+11);
+    ctx.textAlign='left';
+  }
+
+  /* power / ultimate chips (bottom-right) */
+  const px=W-250, py=H-88;
+  ctx.fillStyle= player.powerMode? 'rgba(255,255,255,.10)':'rgba(0,0,0,.5)'; rr(px,py,150,30,7); ctx.fill();
+  ctx.strokeStyle= player.powerMode? CH.col:'#2b2545'; ctx.lineWidth=2; rr(px,py,150,30,7); ctx.stroke();
+  ctx.fillStyle= player.powerMode? CH.col:'#8e86b4'; ctx.font='11px Cinzel, serif'; ctx.textAlign='center';
+  ctx.fillText(CH.power.icon+' '+CH.power.name+'  [E]', px+75, py+19);
+
+  const ready = !ultUsed && kills>=CH.ult.kills;
+  ctx.fillStyle= ready?'rgba(255,215,122,.14)':'rgba(0,0,0,.5)'; rr(px,py+36,150,30,7); ctx.fill();
+  ctx.strokeStyle= ready?'#ffd77a':'#2b2545'; rr(px,py+36,150,30,7); ctx.stroke();
+  ctx.fillStyle= ready?'#ffd77a':'#6f688f';
+  ctx.fillText(ultUsed? 'ULTIMATE USED' : (ready? '★ '+CH.ult.name+'  [Q]'
+    : CH.ult.name+'  '+Math.max(0,CH.ult.kills-kills)+' kills'), px+75, py+55);
+
+  /* dodge chip */
+  ctx.fillStyle= player.rollCdT<=0?'rgba(143,216,255,.14)':'rgba(0,0,0,.5)'; rr(px-92,py,84,30,7); ctx.fill();
+  ctx.strokeStyle= player.rollCdT<=0?'#8fd8ff':'#2b2545'; rr(px-92,py,84,30,7); ctx.stroke();
+  ctx.fillStyle= player.rollCdT<=0?'#8fd8ff':'#6f688f';
+  ctx.fillText(player.rollCdT<=0?'💨 DODGE':'💨 '+player.rollCdT.toFixed(1)+'s', px-50, py+19);
+  ctx.textAlign='left';
+
+  /* banner */
+  if(banner){
+    const a=Math.min(1,banner.life*1.4);
+    ctx.globalAlpha=a; ctx.textAlign='center';
+    ctx.font='900 '+Math.min(40,W*0.045)+'px Cinzel, serif';
+    ctx.fillStyle='#000'; ctx.fillText(banner.txt, W/2+2, H*0.27+2);
+    ctx.fillStyle=banner.col; ctx.fillText(banner.txt, W/2, H*0.27);
+    if(banner.sub){ ctx.font='14px IM Fell English, serif'; ctx.fillStyle='#cfc6f5';
+      ctx.fillText(banner.sub, W/2, H*0.27+28); }
+    ctx.globalAlpha=1; ctx.textAlign='left';
+  }
+  if(paused){
+    ctx.fillStyle='rgba(0,0,0,.55)'; ctx.fillRect(0,0,W,H);
+    ctx.textAlign='center'; ctx.font='900 44px Cinzel, serif'; ctx.fillStyle='#cfc6f5';
+    ctx.fillText('PAUSED', W/2, H/2); ctx.font='14px IM Fell English, serif';
+    ctx.fillText('press P to continue', W/2, H/2+30); ctx.textAlign='left';
+  }
+}
+
+/* ==========================================================================
+   17. UPGRADE SCREEN
+   ========================================================================== */
+let upScrOpen=false, runId=0;
+function openUpgrade(){
+  if(pendingLevels<=0 || !running || gameOver || upScrOpen) return;   // never pop up uninvited
+  const pool = UPGRADES.filter(u => (upgradesTaken[u.k]||0) < u.max);
+  if(!pool.length){ pendingLevels=0; return; }
+  const opts=[]; const bag=pool.slice();
+  for(let i=0;i<3 && bag.length;i++) opts.push(bag.splice(Math.floor(Math.random()*bag.length),1)[0]);
+  const row=document.getElementById('upRow'); row.innerHTML='';
+  document.getElementById('upTitle').textContent='LEVEL '+player.lvl+' — '+rankName().toUpperCase();
+  document.getElementById('upSub').textContent = pendingLevels>1
+    ? 'Choose your reward  ('+pendingLevels+' left)' : 'Choose your reward';
+  for(const u of opts){
+    const lv=(upgradesTaken[u.k]||0);
+    const d=document.createElement('div'); d.className='up';
+    d.style.borderColor=CH.col+'55';
+    d.innerHTML='<div class="ic">'+u.ic+'</div><div class="nm" style="color:'+CH.col+'">'+u.nm+'</div>'+
+      '<div class="ds">'+u.ds+'</div><div class="lv">'+(lv?('level '+lv+' → '+(lv+1)):'new')+' · max '+u.max+'</div>';
+    d.onclick=()=>{ u.ap(player); upgradesTaken[u.k]=lv+1; SFX.ui(); closeUpgrade(); };
+    row.appendChild(d);
+  }
+  upScrOpen=true; paused=true;
+  document.getElementById('upScr').classList.add('on');
+}
+function closeUpgrade(){
+  document.getElementById('upScr').classList.remove('on');
+  upScrOpen=false; pendingLevels=Math.max(0,pendingLevels-1);
+  /* remember which run this belonged to, so a queued pop-up can't leak into the next run */
+  const myRun=runId;
+  if(pendingLevels>0) setTimeout(()=>{ if(runId===myRun) openUpgrade(); },120);
+  else paused=false;
+}
+
+/* ==========================================================================
+   18. RUN START / END
+   ========================================================================== */
+function startRun(key){
+  runId++;                                   // invalidates anything queued by the previous run
+  champKey=key; CH=CHAMPS[key]; MYSUM=SUMMONS[key];
+  MYSUM.forEach(s=>{ s._announced=false; });
+  player=makePlayer();
+  enemies=[];allies=[];bolts=[];eBolts=[];parts=[];pools=[];floats=[];rings=[];
+  bonePrisons=[];vineGrabs=[];spawnQueue=[];
+  boss=null;bossPhase=0;world=0;wave=0;score=0;kills=0;runTime=0;
+  allyMode='attack';chosenSummon=0;ultUsed=false;upgradesTaken={};pendingLevels=0;
+  gameOver=false;victory=false;paused=false;upScrOpen=false;shake=0;flash=null;banner=null;
+  document.getElementById('menu').classList.remove('on');
+  document.getElementById('endScr').classList.remove('on');
+  document.getElementById('upScr').classList.remove('on');
+  running=true;
+  initAudio(); if(AC&&AC.resume) AC.resume(); startMusic();
+  startWave();
+  spawnAlly(MYSUM[0]); spawnAlly(MYSUM[0]); spawnAlly(MYSUM[0]);
+  setBanner(CH.name.toUpperCase()+" — "+CH.title.toUpperCase(), CH.col, 'Hold the gate. Raise your army.');
+}
+function endRun(won){
+  if(gameOver) return;                 // guard: results can only fire once
+  gameOver=true; running=false; victory=won;
+  save.runs++; if(won) save.wins++;
+  if(score>save.best) save.best=score;
+  const reached = world*10+wave;
+  if(reached>save.bestWave) save.bestWave=reached;
+  writeSave();
+  won? SFX.win() : SFX.lose();
+  screenFlash(won?'#fff':'#ff2222', 0.6);
+  setTimeout(()=>{
+    stopMusic();
+    document.getElementById('endTitle').textContent = won?'VICTORY':'DEFEAT';
+    document.getElementById('endTitle').style.filter = won?'':'hue-rotate(-40deg)';
+    document.getElementById('endSub').textContent = won? CH.win : CH.lose;
+    document.getElementById('endStats').innerHTML =
+      '<b>Score</b> — '+score+'<br><b>Enemies slain</b> — '+kills+
+      '<br><b>Level reached</b> — '+player.lvl+' ('+rankName()+')'+
+      '<br><b>Furthest area</b> — '+areaDef().name+
+      '<br><b>Time</b> — '+Math.floor(runTime/60)+'m '+Math.floor(runTime%60)+'s'+
+      '<br><b>Best score ever</b> — '+save.best;
+    document.getElementById('endScr').classList.add('on');
+  }, 1100);
+}
+
+/* ==========================================================================
+   19. INPUT
+   ========================================================================== */
+const keys={};
+window.addEventListener('keydown', e=>{
+  const k=e.key.toLowerCase();
+  if(k===' '||k.startsWith('arrow')) e.preventDefault();
+  if(keys[k]) return;                 // ignore auto-repeat
+  keys[k]=true;
+  if(!running||gameOver) return;
+  if(k==='p'){ if(!upScrOpen) paused=!paused; SFX.ui(); return; }
+  if(k==='m'){ musicOn=!musicOn; SFX.ui(); return; }
+  if(paused) return;
+  if(k===' '){ player.charging=true; player.chargeT=0; }
+  if(k==='shift' && player.rollCdT<=0 && player.rollT<=0){
+    player.rollT=0.32; player.rollCdT=player.rollCd; player.iframe=0.36;   // safe the instant you roll
+
+    player.rollDir = (keys['a']||keys['arrowleft'])? -1 : (keys['d']||keys['arrowright'])? 1 : player.facing;
+    SFX.dodge(); burst(player.x,GY-20,10,'#8fd8ff',150);
+  }
+  if(k==='e'){ player.powerMode=!player.powerMode; SFX.ui(); }
+  if(k==='q') useUltimate();
+  if(k==='t'){ allyMode = allyMode==='attack'?'defend':'attack'; SFX.ui();
+               setBanner(allyMode==='attack'?'⚔ ATTACK':'🛡 DEFEND', CH.col); }
+  if(k>='1'&&k<='5'){ const i=+k-1; if(i<MYSUM.length && kills>=MYSUM[i].unlock){ chosenSummon=i; SFX.ui(); } }
+});
+window.addEventListener('keyup', e=>{
+  const k=e.key.toLowerCase(); keys[k]=false;
+  if(!running||gameOver||paused) return;
+  if(k===' ' && player.charging){
+    const charged = player.chargeT>0.55;
+    player.charging=false;
+    if(player.castT<=0) castBolt(charged);
+    player.chargeT=0;
+  }
+});
+window.addEventListener('blur', ()=>{ for(const k in keys) keys[k]=false;
+  if(player) player.charging=false; mouse.down=false; });
+cv.addEventListener('mousemove', e=>{ mouse.x=e.clientX; mouse.y=e.clientY; });
+cv.addEventListener('mousedown', e=>{ if(e.button!==0) return; mouse.down=true;
+  if(running&&!paused&&!gameOver){ powerClick(); if(!player.powerMode && player.castT<=0) castBolt(false); } });
+window.addEventListener('mouseup', ()=>{ mouse.down=false; });
+cv.addEventListener('contextmenu', e=>e.preventDefault());
+
+/* auto-fire while holding the mouse (feels much better than tapping) */
+setInterval(()=>{
+  if(running&&!paused&&!gameOver&&mouse.down&&!player.powerMode&&player.castT<=0) castBolt(false);
+},40);
+
+/* ==========================================================================
+   20. MENU
+   ========================================================================== */
+let chosen=null;
+function buildMenu(){
+  const g=document.getElementById('champGrid'); g.innerHTML='';
+  document.getElementById('bestLine').textContent =
+    save.runs? ('Best score '+save.best+'  ·  '+save.wins+' victories in '+save.runs+' runs') : '';
+  for(const key of CHAMP_KEYS){
+    const c=CHAMPS[key], sums=SUMMONS[key];
+    const d=document.createElement('div'); d.className='card';
+    const cvsId='pc_'+key;
+    d.innerHTML =
+      '<canvas class="port" id="'+cvsId+'" width="150" height="120"></canvas>'+
+      '<h3 style="color:'+c.col+'">'+c.badge+' '+c.name+'</h3>'+
+      '<div class="role">'+c.title+'</div>'+
+      '<div class="story">'+c.story+'</div>'+
+      '<div class="kit"><b>'+c.bolt+'</b> — basic spell<br>'+
+        '<b>'+c.power.icon+' '+c.power.name+'</b> — '+c.power.desc+'<br>'+
+        '<b>★ '+c.ult.name+'</b> — ultimate at '+c.ult.kills+' kills</div>'+
+      '<div class="kit"><b style="color:'+c.col+'">FIVE SUMMONS</b><br>'+
+        sums.map(s=>'· '+s.name+' <span style="color:#6f688f">— '+ROLE_INFO[s.role].blurb+'</span>').join('<br>')+
+      '</div>';
+    d.onclick=()=>{
+      chosen=key; initAudio(); SFX.ui();
+      [...g.children].forEach(x=>{x.classList.remove('sel'); x.style.borderColor='#2b2545';});
+      d.classList.add('sel'); d.style.borderColor=c.col;
+      const b=document.getElementById('startBtn');
+      b.disabled=false; b.textContent=c.startTxt;
+      b.style.background='linear-gradient(90deg,'+c.dark+','+c.col+')';
+    };
+    g.appendChild(d);
+  }
+  /* draw each champion portrait onto its little canvas */
+  for(const key of CHAMP_KEYS){
+    const c=CHAMPS[key], el=document.getElementById('pc_'+key);
+    if(!el) continue;
+    const g2=el.getContext('2d');
+    const save_=[ctx]; const realCtx=ctx;
+    // temporarily point the shared drawing helper at this portrait canvas
+    drawPartsOn(g2, c.parts, 75, 112, 1.05, false, {glow:c.col, glowSize:16});
+  }
+}
+/* portrait version of drawParts (same code path, different canvas) */
+function drawPartsOn(g, parts, x,y,s,flip,opt){
+  opt=opt||{}; g.save(); g.translate(x,y); g.scale(flip?-s:s,s);
+  if(opt.glow){ g.shadowColor=opt.glow; g.shadowBlur=opt.glowSize||14; }
+  for(const p of parts){
+    g.fillStyle=p.c; g.globalAlpha=p.a!==undefined?p.a:1;
+    if(p.t==='r') g.fillRect(p.x-p.w/2,p.y-p.h/2,p.w,p.h);
+    else if(p.t==='c'){ g.beginPath(); g.arc(p.x,p.y,p.r,0,7); g.fill(); }
+    else if(p.t==='e'){ g.beginPath(); g.ellipse(p.x,p.y,p.w,p.h,p.rot||0,0,7); g.fill(); }
+    else if(p.t==='t'){ g.beginPath(); g.moveTo(p.x,p.y); g.lineTo(p.x+p.w,p.y+p.h);
+                        g.lineTo(p.x-p.w,p.y+p.h); g.closePath(); g.fill(); }
+    else if(p.t==='p'){ g.beginPath(); g.moveTo(p.pts[0],p.pts[1]);
+                        for(let i=2;i<p.pts.length;i+=2) g.lineTo(p.pts[i],p.pts[i+1]);
+                        g.closePath(); g.fill(); }
+  }
+  g.globalAlpha=1; g.shadowBlur=0; g.restore();
+}
+document.getElementById('startBtn').onclick=()=>{ if(chosen) startRun(chosen); };
+document.getElementById('againBtn').onclick=()=>{
+  document.getElementById('endScr').classList.remove('on');
+  document.getElementById('menu').classList.add('on');
+  buildMenu();
+};
+
+/* ==========================================================================
+   21. MAIN LOOP
+   ========================================================================== */
+let last=0;
+function loop(t){
+  const dt=Math.min(0.04,(t-last)/1000||0); last=t;
+  if(running && !paused && !gameOver) update(dt);
+  if(running) draw();
+  requestAnimationFrame(loop);
+}
+buildMenu();
+requestAnimationFrame(loop);
+</script>
